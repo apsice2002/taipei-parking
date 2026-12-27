@@ -15,7 +15,7 @@
 
 [[redirects]]
   from = "/tpe/avail"
-  to = "https://tcgbusfs.blob.core.windows.net/blobtcmsv/TCMSV_allavailable.json"
+  to = "https://tcgbusfs.blob.core.windows.net/blobtcmsv/TCMSV_allavailable.xml"
   status = 200
 
 [[redirects]]

@@ -9,7 +9,7 @@ export default {
     if (pathname === '/ntpc/avail') return avail();
     if (pathname === '/ntpc/lots') return lots();
     if (pathname === '/ntpc/road') return road();
-    if (pathname === '/tpe/avail') return fetch('https://tcgbusfs.blob.core.windows.net/blobtcmsv/TCMSV_allavailable.json', { cf: { cacheTtl: 60, cacheEverything: true } });
+    if (pathname === '/tpe/avail') return fetch('https://tcgbusfs.blob.core.windows.net/blobtcmsv/TCMSV_allavailable.xml', { cf: { cacheTtl: 60, cacheEverything: true } });
     if (pathname === '/tpe/road') return fetch('https://tcgbusfs.blob.core.windows.net/blobtcmsv/TCMSV_roadquery.xml', { cf: { cacheTtl: 60, cacheEverything: true } });
     return env.ASSETS.fetch(request);
   },
