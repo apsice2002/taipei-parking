@@ -4,6 +4,7 @@
 
 ## 部署
 
+- **Cloudflare Pages**：匯入這個 repository，Framework preset 選 None，Build command 留空，輸出目錄填 `/`。`functions/ntpc/` 會代轉新北市的資料。
 - **Netlify**：匯入這個 repository，Build command 和 Publish directory 都留空。`_redirects` 會代轉新北市的資料。
 - **Vercel**：匯入這個 repository，Framework 選 Other。`vercel.json` 會代轉新北市的資料。
 
@@ -16,7 +17,8 @@ GitHub Pages 無法代轉，所以放在那裡只看得到臺北市的即時空�
 | `index.html` | 整個 app |
 | `lots.json`、`roads.json` | 停車場與路邊格的位置、費率（2026-12-14） |
 | `districts.json` | 行政區界線 |
-| `_redirects`、`vercel.json` | 新北市資料的代轉設定 |
+| `functions/ntpc/` | Cloudflare 的新北市資料代轉 |
+| `_redirects`、`vercel.json` | Netlify、Vercel 的代轉設定 |
 
 ## 資料來源
 
