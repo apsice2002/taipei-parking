@@ -16,7 +16,8 @@ GitHub Pages 無法代轉，所以放在那裡只看得到臺北市的即時空�
 | 檔案 | 內容 |
 |---|---|
 | `index.html` | 整個 app |
-| `lots.json`、`roads.json` | 停車場與路邊格的位置、費率（2026-12-14） |
+| `lots.json` | 停車場的位置、費率（臺北市每週更新） |
+| `roads.json` | 路邊格的位置、費率（2026-12-14） |
 | `districts.json` | 行政區界線 |
 | `cams.json` | 路口攝影機位置，由 `scripts/build-cams.py` 產生 |
 | `wrangler.jsonc`、`worker.js` | Cloudflare Workers 設定 |
@@ -43,6 +44,7 @@ GitHub Pages 無法代轉，所以放在那裡只看得到臺北市的即時空�
 ## 資料來源
 
 - 即時空位：臺北市停車管理工程處、新北市政府交通局（政府資料開放授權條款第 1 版）
-- 停車場與路邊格清單：經 [good-parking-data](https://github.com/alananaone/good-parking-data) 整理的雙北開放資料
+- 臺北市停車場清單：停管處「臺北市停車場資訊V2」，由 `scripts/build-lots.py` 產生，`.github/workflows/update-lots.yml` 每週一更新
+- 新北市停車場與雙北路邊格清單：經 [good-parking-data](https://github.com/alananaone/good-parking-data) 整理的雙北開放資料
 - 路口攝影機：臺北市交通管制工程處「臺北市CCTV設施」；畫面只連到 [livecam.tw](https://livecam.tw/)，本站不擷取影像
 - 底圖：內政部國土測繪中心；行政區界線：內政部，經 [taiwan-atlas](https://github.com/dkaoster/taiwan-atlas)（MIT）

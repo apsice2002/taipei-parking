@@ -102,7 +102,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor
       <div id="more"></div>
       <footer>
         <p><b>空位每 3 分鐘自動更新。</b>臺北市讀取停車管理工程處資料，新北市讀取交通局資料。「無即時」表示沒有回傳空位數。路邊空格需手動更新，新北市只計一般汽車格，非收費時段不顯示。臺北市路邊的官方空格常有誤，這裡採保守計算，「存疑」表示官方說有空格但不太可信。數字可能有落差，實際車位、收費與開放時間以現場為準。</p>
-        <p>臺北市停車場與路邊格的位置、費率為 2026 年 12 月 14 日版（經 <a href="https://github.com/alananaone/good-parking-data" target="_blank" rel="noopener">good-parking-data</a> 整理）。底圖：內政部國土測繪中心。路口攝影機位置：臺北市交通管制工程處。定位只在你的手機上使用，不會傳出去。</p>
+        <p>臺北市停車場清單取自停車管理工程處，定期更新。路邊格的位置、費率為 2026 年 12 月 14 日版（經 <a href="https://github.com/alananaone/good-parking-data" target="_blank" rel="noopener">good-parking-data</a> 整理）。底圖：內政部國土測繪中心。路口攝影機位置：臺北市交通管制工程處。定位只在你的手機上使用，不會傳出去。</p>
       </footer>
     </div>
   </section>
@@ -127,7 +127,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor
 .av.few{color:light-dark(#b85200,#ffa95c)}.av.full{color:light-dark(#d92c1f,#ff7d72);font-size:24px}#rl{padding:4px 16px 10px}#rl .btn{width:100%}
 #more{padding:14px 16px;text-align:center}#more .btn{width:100%}
 footer{padding:14px 16px 26px;font-size:14px;color:var(--mut)}footer p{margin:0 0 8px;max-width:70ch}footer b{color:var(--ink)}
-.cam a{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:44px;border-bottom:1px solid color-mix(in srgb,currentColor 15%,transparent)}.cam small{flex:none;color:var(--mut)}.cam b,.cam span{display:block}.cam span{font-size:13px;color:var(--mut);margin-top:6px}
+.cam a{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:44px;border-bottom:1px solid color-mix(in srgb,currentColor 15%,transparent)}.cam small{flex:none;color:var(--mut)}.cam{margin:10px 0}.cam strong{font-size:18px;color:var(--ink)}.cam b,.cam span{display:block}.cam a .nm{margin:0;font-size:inherit;color:inherit;padding:6px 0}.cam .nm small{display:block}.cam span{font-size:13px;color:var(--mut);margin-top:6px}
 .none{padding:22px 16px}.none p{margin:0 0 12px}
 @media(max-width:420px){.det{margin-left:0}}
 </style>
@@ -211,6 +211,11 @@ const star='<svg viewBox="0 0 24 24"><path d="m12 3.500 2.600 5.400 5.900.8-4.30
 let CAM=[];const cams=()=>CAM.length?0:fetch('cams.json').then(r=>r.ok?r.json():[]).then(c=>{CAM=c.map(([i,n,y,x])=>({i,n,y,x}));if(S.sel)lists()}).catch(()=>{});
 const camsOf=o=>{if(!o.y||o.b)return'';const L=CAM.map(c=>[km(o,c),c]).filter(z=>z[0]<=.5).sort((a,b)=>a[0]-b[0]).slice(0,2);
   return L.length?`<p class="cam"><b>附近路口畫面</b>${L.map(([d,c])=>`<a target="_blank" rel="noopener" href="https://livecam.tw/cam/BOT${esc(c.i)}/">${esc(c.n)}<small>${dist(d)}</small></a>`).join('')}<span>開啟 livecam.tw（非官方）。畫面以車流為主，不一定拍得到車格。</span></p>`:''};
+/* 路邊沒資料、存疑或快滿時的備案：1 公里內確定有空位的停車場 */
+const feeS=o=>{const r=o.r||[];return o.u==='f'?'免費':r.length?(r[0]===r[1]?r[0]:r.join('–'))+(o.u==='t'?' 元/次':' 元/時'):'費率見現場'};
+const spare=o=>{if(!D.lot||o.b||st(o)==='ok')return'';const N=D.lot.filter(l=>l.c===o.c&&!l.b&&l.u!=='m').map(l=>[km(o,l),l]).filter(z=>z[0]<=1).sort((a,b)=>a[0]-b[0]),L=N.filter(z=>z[1].v>=3).slice(0,3),R=N.find(z=>z[1].rs&&z[1].v==null);
+  if(!L.length&&!R)return'';const a=([d,l],t)=>`<a target="_blank" rel="noopener" href="${esc(nav(l))}"><span class="nm">${esc(l.n)}<small>${dist(d)}　${feeS(l)}${l.rs?'　路邊開單':''}</small></span><small>${t}</small></a>`;
+  return`<div class="cam"><b>改停附近停車場</b>${L.map(z=>a(z,`<strong>${z[1].v}</strong> 空位`)).join('')}${R?a(R,'無即時'):''}<span>點選即可導航。距離為直線距離，空位為 ${LV.at?hm(LV.at):'剛才'} 的資料。</span></div>`};
 const detail=o=>{const road=isRoad(o),f=P.fav.has(o.i);
   const fee=String(o.p||'').split(road?/\n/:/[;。]/).map(s=>s.trim()).filter(Boolean);
   const w=(v,t)=>v!=null&&v>=0?(t?v+'/'+t:v):t;const n=[[w(o.v,o.t),road?'格':'汽車'],[w(o.vm),'機車空位'],[w(o.ve,o.ev),'充電'],[w(o.vh,o.hc),'身障'],[w(o.vp,o.pg),'婦幼']].filter(z=>z[0]!=null&&z[0]!=='');
@@ -218,7 +223,8 @@ const detail=o=>{const road=isRoad(o),f=P.fav.has(o.i);
   ${fee.length?`<ul>${fee.map(s=>`<li>${esc(s)}</li>`).join('')}</ul>`:''}
   ${road&&o.q?`<p>官方資料另外標示 ${o.q} 個空格，但狀態久未變動、前後矛盾，或長期都顯示空格，沒有計入空位。</p>`:''}
   <p>${road?'收費時段：'+esc(o.h||'資料未提供'):'開放時間：'+esc(o.h||'資料未提供')}${road&&o.u==='q'?'。官方資料只寫金額，計費單位請看現場告示。':''}</p>
-  ${road?camsOf(o):''}
+  ${road?spare(o)+camsOf(o):''}
+  ${o.rs?'<p>由停管處路邊開單人員兼管的平面停車場，收費方式接近路邊停車。</p>':''}
   <div class="act"><a class="btn go" target="_blank" rel="noopener" href="${esc(nav(o))}">導航</a><button class="btn" data-a="park">停在這裡</button><button class="btn ${f?'on':''}" data-a="fav" aria-pressed="${f}">${star}${f?'已收藏':'收藏'}</button></div></div>`};
 const row=(o,d=1)=>{const road=isRoad(o),open=S.sel===o.i;
   const m=[d&&o.D!=null&&o.D<900?dist(o.D):'',Number(o.t).toLocaleString()+' 格',road?(o.h.length<20?o.h:o.h.split(/[，,]/)[0]):o.h.length<14?o.h:''].filter(Boolean).join('　');
@@ -388,7 +394,7 @@ const full=async()=>{let t='';const u='ntpc/lots';try{const C=await caches.open(
     Object.assign(o,{t:car,p:p.PAYEX||'',h,r,u});o.k=norm(o.n+o.a+CITY[1]+o.d)}
   return n};
 const live=async()=>{if(LV.busy||!D.lot)return;LV.busy=1;$('#re').classList.add('spin');const R=await Promise.allSettled([tpe(),ntp()]);
-  R.forEach((r,i)=>{LV.err[i]=r.status==='rejected'?1:0});if(R.some(r=>r.status==='fulfilled'))LV.at=Date.now();LV.busy=0;$('#re').classList.remove('spin');if(S.mode==='lot')refresh()};
+  R.forEach((r,i)=>{LV.err[i]=r.status==='rejected'?1:0});if(R.some(r=>r.status==='fulfilled'))LV.at=Date.now();LV.busy=0;$('#re').classList.remove('spin');if(S.mode==='lot')refresh();else if(S.sel)lists()};
 $('#re').onclick=live;setInterval(()=>{if(!document.hidden&&Date.now()-LV.at>17e4)live()},15000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now()-LV.at>6e4)live()});
 /* 新北路邊：只算一般汽車格，parkingstatus 2 視為空位；非收費時段不顯示 */
@@ -423,7 +429,7 @@ $('#gps').onclick=locate;
 $('#chere').onclick=async()=>{try{const c=await where();startCar({i:'GPS'+Date.now(),c:0,d:'',n:'目前位置',a:new Date().toLocaleDateString('zh-TW')+' 記錄',y:c.y,x:c.x,r:[],u:'',p:''})}catch{toast('拿不到定位，請改用「選停車場」')}};
 
 /* ---------- 載入 ---------- */
-const SIZE={lot:528137,road:596000},FILE={lot:'lots.json',road:'roads.json'},busy={};
+const SIZE={lot:724000,road:596000},FILE={lot:'lots.json',road:'roads.json'},busy={};
 const load=m=>busy[m]||=(async()=>{if(m==='road')cams();const bar=$('#load'),b=bar.firstElementChild;bar.hidden=false;b.style.width='4%';
   try{const r=await fetch(FILE[m]);if(!r.ok)throw 0;let t='';
     if(r.body?.getReader){const rd=r.body.getReader(),td=new TextDecoder();let n=0;for(;;){const{done,value}=await rd.read();if(done)break;n+=value.length;t+=td.decode(value,{stream:true});b.style.width=Math.min(100,n/SIZE[m]*100)+'%'}t+=td.decode()}else t=await r.text();
