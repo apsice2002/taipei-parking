@@ -1,0 +1,13 @@
+.git
+.wrangler
+.assetsignore
+.gitignore
+node_modules
+functions
+worker.js
+wrangler.jsonc
+netlify.toml
+vercel.json
+README.md
+package.json
+package-lock.json
