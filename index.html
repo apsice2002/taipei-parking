@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>雙北停車位</title>
+<meta name="description" content="臺北市與新北市停車場即時剩餘車位、費率、導航與停車計時。">
+<meta name="theme-color" content="#0b4fb3">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="雙北停車">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@600;700&family=Noto+Sans+TC:wght@400;500;700;900&display=swap">
+<style>
+/* 停車標誌的藍、道路標線的白與黃、禁停紅線的紅 */
+:root{color-scheme:light dark;--blue:#0b4fb3;--sea:light-dark(#083c8c,#051f4a);--tp:light-dark(#1a66d0,#103f86);--nt:light-dark(#0f56bb,#0b3170);--line:light-dark(#ffffff59,#ffffff38);
+--bg:light-dark(#fff,#0c1320);--ink:light-dark(#0d1b33,#eef3fb);--mut:light-dark(#51607a,#a5b3ca);--rule:light-dark(#dbe3ef,#25324a);--soft:light-dark(#eef3fa,#172237);--act:light-dark(#0b4fb3,#7db2ff);
+--c1:#fff;--c2:#ffd23f;--c3:#ff9233;--c4:#ee3a2c;--c0:#9dbbe6}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Noto Sans TC",system-ui,-apple-system,"PingFang TC",sans-serif;display:flex;flex-direction:column;overflow:hidden}
+button,input,select{font:inherit;color:inherit}button{cursor:pointer;border:0;background:none;padding:0}
+a{color:var(--act)}:focus-visible{outline:3px solid var(--c2);outline-offset:2px}
+svg{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{background:var(--blue);color:#fff;padding:calc(10px + env(safe-area-inset-top)) max(16px,env(safe-area-inset-left)) 12px;display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px}
+h1{font-size:22px;line-height:1.1;font-weight:900;margin:0;display:flex;align-items:center;gap:9px;flex:1}
+h1 i{font:700 23px/30px "Barlow Semi Condensed",sans-serif;width:30px;text-align:center;border:2px solid #fff;border-radius:6px;line-height:27px}
+#mode{display:flex;background:#ffffff26;border-radius:9px;padding:3px}
+#mode button{height:38px;padding:0 13px;border-radius:7px;font-weight:700;font-size:15px}
+#mode [aria-pressed=true]{background:#fff;color:#0b4fb3}
+#sb{position:relative;flex:1 0 100%}
+#q{width:100%;height:46px;border:0;border-radius:10px;background:#fff;color:#0d1b33;padding:0 46px 0 44px}
+#q::-webkit-search-cancel-button{display:none}#q::placeholder{color:#5c6c87}
+#sb svg{position:absolute;left:13px;top:12px;width:22px;color:#0b4fb3;pointer-events:none}
+#qx{position:absolute;right:0;top:0;width:46px;height:46px;color:#51607a;font-size:24px;line-height:1}
+#sug{position:absolute;z-index:9;left:0;right:0;top:52px;background:var(--bg);color:var(--ink);border-radius:12px;box-shadow:0 10px 32px #0006;overflow:hidden auto;max-height:52vh}
+#sug button{display:flex;width:100%;min-height:48px;align-items:center;gap:10px;padding:6px 14px;text-align:left;border-bottom:1px solid var(--rule)}
+#sug button span{margin-left:auto;flex:none;color:var(--mut);font-size:14px}
+</style>
+<header>
+  <h1><i aria-hidden="true">P</i>雙北停車</h1>
+  <div id="mode" role="group" aria-label="停車種類"><button data-m="lot" aria-pressed="true">停車場</button><button data-m="road" aria-pressed="false">路邊格</button></div>
+  <div id="sb"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
+    <input id="q" type="search" autocomplete="off" enterkeyhint="search" placeholder="地標、路名或停車場名稱" aria-label="搜尋地標、路名或停車場">
+    <button id="qx" aria-label="清除搜尋" hidden>×</button><div id="sug" hidden></div></div>
+</header>
+
+<style>
+main{flex:1;min-height:0;display:none}main.on{display:flex}
+#find{flex-direction:column}
+#map{position:relative;flex:0 0 40%;background:var(--sea);overflow:hidden}
+canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab;display:block}
+#zoom{position:absolute;right:10px;top:10px;display:grid;gap:6px}
+#zoom button{width:44px;height:44px;border-radius:9px;background:#fff;color:#0b4fb3;font:700 25px/1 "Barlow Semi Condensed",sans-serif;box-shadow:0 2px 6px #0004;display:grid;place-items:center}
+#zoom svg{width:22px}
+#key{position:absolute;left:10px;bottom:8px;display:flex;gap:4px 10px;flex-wrap:wrap;color:#fff;font-size:13px;background:#052a66d9;border-radius:7px;padding:3px 9px;pointer-events:none}
+#key i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:4px}
+#lab{position:absolute;left:10px;top:10px;display:flex;background:#fff;border-radius:9px;padding:3px;box-shadow:0 2px 6px #0004}
+#lab button{height:38px;padding:0 13px;border-radius:7px;font-weight:700;font-size:15px;color:#0b4fb3}#lab [aria-pressed=true]{background:#0b4fb3;color:#fff}
+#re{width:44px;height:44px;border-radius:9px;background:var(--soft);display:grid;place-items:center;flex:none}#re svg{width:21px}#re.spin svg{animation:sp 1s linear infinite}@keyframes sp{to{transform:rotate(360deg)}}
+#load{position:absolute;inset:auto 0 0;height:4px;background:#ffffff33}#load b{display:block;height:100%;width:0;background:var(--c2)}
+#side{flex:1;min-height:0;display:flex;flex-direction:column}
+#fil{display:flex;gap:8px;overflow-x:auto;padding:10px 16px;flex:none;border-bottom:1px solid var(--rule);scrollbar-width:none}
+#fil>*{flex:none;height:44px;border:1.5px solid var(--rule);border-radius:10px;padding:0 13px;background:var(--bg);font-size:15px;font-weight:500}
+#fil [aria-pressed=true],#fil .set{background:var(--blue);border-color:var(--blue);color:#fff}
+#list{flex:1;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+#head{padding:12px 16px 6px;display:flex;align-items:end;gap:10px}
+#head p{margin:0;flex:1;font-size:14px;color:var(--mut)}#head b{display:block;color:var(--ink);font-size:18px;line-height:1.3;font-weight:700}
+#sort{height:44px;border:0;background:var(--soft);border-radius:9px;padding:0 8px;font-size:15px;flex:none}
+@media(min-width:860px){#find{flex-direction:row-reverse}#map{flex:1}#side{flex:0 0 430px}header{padding-inline:20px}#sb{flex:0 1 420px;order:1}h1{flex:0 0 auto}#mode{order:2}}
+</style>
+<main id="find" class="on">
+  <section id="map" aria-label="停車地圖">
+    <canvas id="cv" role="img" aria-label="臺北市與新北市停車位置地圖，點一下可設定中心點或選取停車場"></canvas>
+    <div id="zoom"><button data-z="1.8" aria-label="放大">+</button><button data-z=".55" aria-label="縮小">−</button><button id="gps" aria-label="定位到我的位置"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6.500"/><path d="M12 2v3.500M12 18.500V22M2 12h3.500M18.500 12H22"/><circle cx="12" cy="12" r="1.500" fill="currentColor"/></svg></button><button data-z="0" aria-label="看整個雙北"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button></div>
+    <div id="lab" role="group" aria-label="地圖顯示"><button data-l="n" aria-pressed="true">空位</button><button data-l="p" aria-pressed="false">費率</button></div>
+    <div id="key"></div>
+    <div id="load"><b></b></div>
+  </section>
+  <section id="side">
+    <div id="fil">
+      <select id="fd" aria-label="行政區"><option value="">全部行政區</option></select>
+      <select id="fp" aria-label="價格上限"><option value="0">不限價格</option><option value="30">30 元以下</option><option value="50">50 元以下</option><option value="80">80 元以下</option><option value="120">120 元以下</option></select>
+      <button data-f="hf" aria-pressed="true">隱藏已滿</button><button data-f="h24" aria-pressed="false">24 小時</button><button data-f="ev" aria-pressed="false">充電樁</button><button data-f="hc" aria-pressed="false">身障車位</button><button data-f="pg" aria-pressed="false">婦幼車位</button>
+    </div>
+    <div id="list">
+      <div id="head"><p><b id="ttl">讀取停車資料…</b><span id="sub"></span></p>
+        <button id="re" aria-label="更新即時空位"><svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.300 6M20 5v6h-6"/></svg></button>
+        <select id="sort" aria-label="排序"><option value="d">最近</option><option value="v">空位最多</option><option value="p">最便宜</option></select></div>
+      <div id="rl" hidden><button class="btn">載入臺北市路邊即時空格（約 8 MB）</button></div>
+      <ul id="rows" class="rows"></ul>
+      <div id="more"></div>
+      <footer>
+        <p><b>空位每 3 分鐘自動更新。</b>臺北市讀取停車管理工程處資料，新北市讀取交通局資料。「無即時」表示該場沒有回傳空位數。數字可能有落差，實際車位、收費與開放時間以現場為準。</p>
+        <p>臺北市停車場與路邊格的位置、費率為 2026 年 12 月 14 日版（經 <a href="https://github.com/alananaone/good-parking-data" target="_blank" rel="noopener">good-parking-data</a> 整理）。底圖：內政部國土測繪中心。定位只在你的手機上使用，不會傳出去。</p>
+      </footer>
+    </div>
+  </section>
+</main>
+
+<style>
+.rows{list-style:none;margin:0;padding:0}
+.rows>li{border-bottom:1px solid var(--rule)}
+.row{display:flex;width:100%;gap:13px;padding:12px 16px;text-align:left;align-items:center}
+.sign{flex:none;width:60px;height:60px;border-radius:10px;display:grid;place-content:center;text-align:center;font:700 25px/1 "Barlow Semi Condensed","Noto Sans TC",sans-serif;color:#0d1b33;border:2px solid transparent}
+.sign small{display:block;font:500 13px/1.2 "Noto Sans TC",sans-serif;margin-top:2px}.sign.s{font-size:19px;white-space:nowrap}.sign.l{font-size:15.5px;white-space:nowrap}.sign.w{font-size:17px;font-family:"Noto Sans TC",sans-serif}
+.k1{background:#fff;color:#0b4fb3;border-color:#0b4fb3}.k2{background:var(--c2)}.k3{background:var(--c3)}.k4{background:#d92c1f;color:#fff}.k0{background:var(--soft);color:var(--ink);border-color:var(--rule)}
+.tx{flex:1}.tx b{display:block;font-weight:700;line-height:1.35;overflow-wrap:anywhere}.tx span{display:block;font-size:14px;color:var(--mut);overflow-wrap:anywhere}
+.tx .m{color:var(--ink);font-weight:500}
+.det{padding:0 16px 16px;margin-left:73px}
+.det ul{margin:0 0 10px;padding-left:18px;font-size:15px}.det p{margin:0 0 10px;font-size:15px}
+.nums{display:flex;flex-wrap:wrap;gap:4px 18px;margin:0 0 10px}.nums div{font-size:14px;color:var(--mut)}.nums b{font:700 22px/1.2 "Barlow Semi Condensed",sans-serif;color:var(--ink);margin-right:4px}
+.act{display:flex;flex-wrap:wrap;gap:8px}
+.btn{min-height:46px;padding:0 16px;border-radius:10px;font-weight:700;font-size:15px;display:inline-flex;align-items:center;justify-content:center;gap:7px;text-decoration:none;background:var(--soft);color:var(--ink)}
+.btn.go{background:var(--blue);color:#fff}.btn svg{width:19px}.btn.on svg{fill:var(--c2);stroke:#b98a00}
+.av{flex:none;min-width:54px;text-align:right;font:700 29px/1 "Barlow Semi Condensed","Noto Sans TC",sans-serif}.av small{display:block;font:500 13px/1.3 "Noto Sans TC",sans-serif;color:var(--mut);margin-top:2px}
+.av.few{color:light-dark(#b85200,#ffa95c)}.av.full{color:light-dark(#d92c1f,#ff7d72);font-size:24px}#rl{padding:4px 16px 10px}#rl .btn{width:100%}
+#more{padding:14px 16px;text-align:center}#more .btn{width:100%}
+footer{padding:14px 16px 26px;font-size:14px;color:var(--mut)}footer p{margin:0 0 8px;max-width:70ch}footer b{color:var(--ink)}
+.none{padding:22px 16px}.none p{margin:0 0 12px}
+@media(max-width:420px){.det{margin-left:0}}
+</style>
+
+<style>
+.page{flex-direction:column;overflow-y:auto}
+.wrap{width:100%;max-width:640px;margin:0 auto;padding:0 0 30px}
+.wrap h2{font-size:26px;line-height:1.2;font-weight:900;margin:22px 16px 12px}
+.empty{margin:0 16px;color:var(--mut)}.empty .btn{margin-top:14px}
+#park{background:var(--blue);color:#fff;padding:26px max(16px,calc(50% - 304px)) 24px}
+#park h2{margin:0 0 2px;font-size:24px;line-height:1.25;font-weight:900;overflow-wrap:anywhere}#park p{margin:0;color:#dbe8ff;font-size:15px}
+#el{font:700 clamp(58px,17vw,84px)/1 "Barlow Semi Condensed",sans-serif;margin:18px 0 6px;font-variant-numeric:tabular-nums}
+#el small{font:700 20px/1 "Noto Sans TC",sans-serif;margin:0 8px 0 3px}
+#fee{font-size:19px;font-weight:700;color:var(--c2)!important}
+.form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 12px;padding:18px 16px}
+.form label{font-size:14px;color:var(--mut);display:block}.form .w{grid-column:1/-1}
+.form input{display:block;width:100%;height:48px;margin-top:4px;border:1.5px solid var(--rule);border-radius:10px;background:var(--bg);color:var(--ink);padding:0 12px;font-size:17px}#ct{-webkit-appearance:none;appearance:none}
+.wrap .act{padding:0 16px}
+#toast{position:fixed;z-index:20;left:16px;right:16px;bottom:calc(76px + env(safe-area-inset-bottom));max-width:460px;margin:auto;background:#0d1b33;color:#fff;border-radius:12px;padding:8px 8px 8px 16px;min-height:52px;display:flex;align-items:center;gap:10px;box-shadow:0 8px 24px #0006}
+#toast span{flex:1}#toast button{height:44px;padding:0 14px;font-weight:700;color:var(--c2)}
+nav{flex:none;display:flex;border-top:1px solid var(--rule);background:var(--bg);padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;height:58px;display:grid;place-content:center;justify-items:center;font-size:13px;font-weight:500;color:var(--mut);gap:1px}
+nav svg{width:24px;height:24px}nav [aria-current=page]{color:var(--act);font-weight:700}
+</style>
+<main id="fav" class="page"><div class="wrap"><h2>收藏</h2><ul id="frows" class="rows"></ul><div id="fempty" class="empty">還沒有收藏。在「找車位」點開一個地點，按「收藏」就會出現在這裡。</div></div></main>
+<main id="car" class="page">
+  <div id="cempty" class="wrap"><h2>我的車</h2><div class="empty">停好車後記下位置和樓層，這裡會計時並估算停車費。<br><button class="btn go" id="chere">停在我現在的位置</button> <button class="btn" id="cnear">選停車場</button></div></div>
+  <div id="cbox" hidden><section id="park"><h2 id="cn"></h2><p id="cs"></p><div id="el"></div><p id="fee"></p><p id="fn"></p></section>
+    <div class="wrap"><div class="form"><label>樓層<input id="cf" maxlength="20" placeholder="例如 B2" autocomplete="off"></label><label>車格或柱號<input id="cg" maxlength="30" placeholder="例如 C-117" autocomplete="off"></label><label class="w">開始時間<input id="ct" type="datetime-local"></label></div>
+    <div class="act"><a class="btn go" id="cgo" target="_blank" rel="noopener">走回停車處</a><button class="btn" id="cend">結束停車</button></div></div></div>
+</main>
+<nav aria-label="主選單">
+  <button data-t="find" aria-current="page"><svg viewBox="0 0 24 24"><path d="M12 21s7-6.4 7-11.5A7 7 0 0 0 5 9.500C5 14.600 12 21 12 21z"/><circle cx="12" cy="9.500" r="2.500"/></svg>找車位</button>
+  <button data-t="fav"><svg viewBox="0 0 24 24"><path d="m12 3.500 2.600 5.400 5.900.8-4.300 4.100 1.100 5.900L12 16.800l-5.300 2.900 1.100-5.900L3.500 9.700l5.900-.8z"/></svg>收藏</button>
+  <button data-t="car"><svg viewBox="0 0 24 24"><path d="M4 16v-4l2-5.500h12L20 12v4zM4 12h16M6 16v2.500M18 16v2.500"/></svg><span id="ntab">我的車</span></button>
+</nav>
+<div id="toast" role="status" hidden><span></span><button></button></div>
+
+<script>
+{
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const norm=s=>String(s).toLowerCase().replace(/台/g,'臺').replace(/\s+/g,'').replace(/[一二三四五六七八九](?=段)/g,c=>'一二三四五六七八九'.indexOf(c)+1);
+const CITY=['臺北市','新北市'];
+const MARKS=`台北車站 25.0478 121.5170|西門町 25.0421 121.5081|龍山寺 25.0353 121.4998|中正紀念堂 25.0346 121.5218|公館 25.0149 121.5342|師大夜市 25.0245 121.5293|大安森林公園 25.0334 121.5354|忠孝復興 25.0416 121.5438|台北101 25.0338 121.5645|市政府站 25.0411 121.5652|台北小巨蛋 25.0513 121.5500|松山機場 25.0633 121.5519|松山車站 25.0493 121.5782|南港展覽館 25.0553 121.6171|內湖站 25.0837 121.5944|西湖站 25.0822 121.5672|士林夜市 25.0880 121.5242|天母 25.1180 121.5300|北投站 25.1318 121.4985|圓山站 25.0714 121.5201|木柵動物園 24.9983 121.5795|板橋車站 25.0143 121.4638|頂溪站 25.0138 121.5155|景安站 24.9938 121.5050|中和環球 25.0063 121.4748|大坪林站 24.9828 121.5414|新店站 24.9579 121.5376|三重站 25.0557 121.4846|新莊站 25.0361 121.4526|新莊副都心 25.0597 121.4597|蘆洲站 25.0916 121.4645|土城站 24.9733 121.4442|樹林車站 24.9913 121.4248|鶯歌老街 24.9520 121.3500|三峽老街 24.9337 121.3710|林口三井 25.0709 121.3640|淡水站 25.1678 121.4456|八里渡船頭 25.1590 121.4350|汐止車站 25.0680 121.6620|深坑老街 25.0023 121.6155|九份 25.1099 121.8452`.split('|').map(s=>{const[n,y,x]=s.split(' ');return{n,y:+y,x:+x}});
+
+const D={lot:null,road:null,dist:[]},by=new Map();
+const S={tab:'find',mode:'lot',q:'',c:MARKS[0],fd:'',fp:0,lab:'n',hf:1,h24:0,ev:0,hc:0,pg:0,sort:'d',sel:null,n:30};
+const P={fav:new Map(),car:null};            // fav: id -> record
+const K='tpnt-parking-v1';
+let out=[],view=null;
+
+/* ---------- 費率 ---------- */
+const top=o=>o.r&&o.r.length?o.r[1]:null;
+const tier=o=>{const v=top(o);return o.u==='f'?1:v==null||o.u==='m'||o.u==='x'?0:v<=30?1:v<=60?2:v<=100?3:4};
+const sign=o=>{const r=o.r||[],t=tier(o);let a,b='',c='';
+  if(o.u==='f')a='免費',c='w';else if(o.u==='m')a='月租',c='w';else if(o.u==='x')a='累進',b='費率',c='w';
+  else if(!r.length)a='見說明',c='w';
+  else{a=r[0]===r[1]?r[0]:r[0]+'–'+r[1];b=o.u==='t'?'元/次':o.u==='q'?'元':'元/時';if(r[0]!==r[1])c=a.length>5?'l':'s'}
+  return`<span class="sign k${t} ${c}">${esc(a)}${b?`<small>${b}</small>`:''}</span>`};
+const km=(a,b)=>Math.hypot((a.y-b.y)*110.9,(a.x-b.x)*100.8);
+const dist=d=>d<.995?Math.max(10,Math.round(d*100)*10)+' 公尺':d.toFixed(1)+' 公里';
+const LV={at:0,busy:0,ok:[0,0],err:[0,0],feed:0,road:0};
+const st=o=>o.v==null?'none':o.v===0?'full':o.v<=3||o.t&&o.v/o.t<.1?'few':'ok';
+const lab=()=>S.mode==='road'&&!LV.road?'p':S.lab;
+const mt=o=>lab()==='p'?tier(o):({none:0,full:4,few:3,ok:1})[st(o)];
+const ml=o=>lab()==='p'?(o.u==='f'?'免':top(o)):o.v==null?null:o.v===0?'滿':o.v;
+const avail=o=>{const s=st(o);return`<span class="av ${s}">${s==='none'?'<small>無即時</small>':s==='full'?'滿':o.v.toLocaleString()+'<small>空位</small>'}</span>`};
+const isRoad=o=>o.i[0]==='R';
+const nav=(o,m='driving')=>'https://www.google.com/maps/dir/?api=1&travelmode='+m+'&destination='+encodeURIComponent(o.b?CITY[o.c]+o.d+o.a:o.y+','+o.x);
+
+/* ---------- 篩選與清單 ---------- */
+const run=()=>{const A=D[S.mode];if(!A){out=[];return}
+  const q=norm(S.q),lot=S.mode==='lot';
+  out=A.filter(o=>(!S.fd||S.fd===o.c+o.d)&&(!S.fp||(top(o)!=null&&top(o)<=S.fp)||o.u==='f')&&(!S.hf||o.v!==0)&&(!lot||(!S.h24||o.h==='24 小時')&&(!S.ev||o.ev)&&(!S.hc||o.hc)&&(!S.pg||o.pg))&&(!q||o.k.includes(q)));
+  for(const o of out)o.D=o.b?999:km(o,S.c);
+  const v=o=>o.u==='f'?0:top(o)==null?1e4:top(o);
+  out.sort(S.sort==='p'?(a,b)=>v(a)-v(b)||a.D-b.D:S.sort==='v'?(a,b)=>(b.v??-1)-(a.v??-1)||a.D-b.D:(a,b)=>a.D-b.D)};
+const star='<svg viewBox="0 0 24 24"><path d="m12 3.500 2.600 5.400 5.900.8-4.300 4.100 1.100 5.900L12 16.800l-5.300 2.900 1.100-5.900L3.500 9.700l5.900-.8z"/></svg>';
+const detail=o=>{const road=isRoad(o),f=P.fav.has(o.i);
+  const fee=String(o.p||'').split(road?/\n/:/[;。]/).map(s=>s.trim()).filter(Boolean);
+  const w=(v,t)=>v!=null&&v>=0?(t?v+'/'+t:v):t;const n=[[w(o.v,o.t),road?'格':'汽車'],[w(o.vm),'機車空位'],[w(o.ve,o.ev),'充電'],[w(o.vh,o.hc),'身障'],[w(o.vp,o.pg),'婦幼']].filter(z=>z[0]!=null&&z[0]!=='');
+  return`<div class="det"><div class="nums">${n.map(z=>`<div><b>${esc(z[0])}</b>${z[1]}</div>`).join('')}</div>
+  ${fee.length?`<ul>${fee.map(s=>`<li>${esc(s)}</li>`).join('')}</ul>`:''}
+  <p>${road?'收費時段：'+esc(o.h||'資料未提供'):'開放時間：'+esc(o.h||'資料未提供')}${road&&o.u==='q'?'。官方資料只寫金額，計費單位請看現場告示。':''}</p>
+  <div class="act"><a class="btn go" target="_blank" rel="noopener" href="${esc(nav(o))}">導航</a><button class="btn" data-a="park">停在這裡</button><button class="btn ${f?'on':''}" data-a="fav" aria-pressed="${f}">${star}${f?'已收藏':'收藏'}</button></div></div>`};
+const row=(o,d=1)=>{const road=isRoad(o),open=S.sel===o.i;
+  const m=[d&&o.D!=null&&o.D<900?dist(o.D):'',Number(o.t).toLocaleString()+' 格',road?(o.h.length<20?o.h:o.h.split(/[，,]/)[0]):o.h.length<14?o.h:''].filter(Boolean).join('　');
+  return`<li data-i="${esc(o.i)}"><button class="row" aria-expanded="${open}">${sign(o)}<span class="tx"><b>${esc(o.n)}</b><span class="m">${esc(m)}</span><span>${esc(o.d+(o.a?' '+o.a:''))}</span></span>${road&&!LV.road?'':avail(o)}</button>${open?detail(o):''}</li>`};
+const lists=()=>{
+  const A=D[S.mode];
+  if(A){
+    $('#ttl').textContent=(S.fd?S.fd.slice(1):S.c.n)+(S.fd?'':'附近');
+    $('#sub').textContent=(S.fd||S.q?'共 '+out.length.toLocaleString():'1 公里內 '+out.filter(o=>o.D<=1).length)+(S.mode==='lot'?' 座':' 個路段')+status();
+    $('#rl').hidden=S.mode!=='road';$('#re').hidden=S.mode==='road';
+    const pg=out.slice(0,S.n),x=S.sel&&by.get(S.sel);
+    if(x&&!pg.includes(x)&&A.includes(x)){x.D=x.b?999:km(x,S.c);pg.unshift(x)}
+    $('#rows').innerHTML=pg.map(o=>row(o)).join('');
+    const g='https://www.google.com/maps/search/?api=1&query='+encodeURIComponent((S.q||S.c.n)+' 停車場');
+    $('#more').innerHTML=!out.length?`<div class="none"><p>${S.q?'找不到「'+esc(S.q)+'」':'沒有符合條件的地點'}。</p><p><button class="btn" id="clr">清除條件</button></p><a class="btn go" target="_blank" rel="noopener" href="${esc(g)}">改在 Google 地圖搜尋</a></div>`:out.length>S.n?`<button class="btn" id="mb">再看 ${Math.min(30,out.length-S.n)} 個</button>`:''}
+  const F=[...P.fav.values()].map(f=>by.get(f.i)||f);
+  $('#frows').innerHTML=F.map(o=>row(o,0)).join('');$('#fempty').hidden=!!F.length};
+const hm=t=>new Date(t).toLocaleTimeString('zh-TW',{hour:'2-digit',minute:'2-digit',hour12:false});
+const status=()=>{if(S.mode==='road')return LV.road?'，'+hm(LV.road)+' 更新（僅臺北市）':'';
+  const e=[LV.err[0]&&'臺北市',LV.err[1]&&'新北市'].filter(Boolean).join('、');
+  return(LV.at?'，'+hm(LV.at)+' 更新':LV.busy?'，讀取空位中…':'')+(e?'。'+e+'即時資料暫時讀不到':'')+(LV.feed&&LV.at-LV.feed>6e5?'。臺北市資料停在 '+hm(LV.feed):'')};
+const refresh=()=>{run();lists();draw();keep()};
+
+/* ---------- 地圖 ---------- */
+const cv=$('#cv'),g=cv.getContext('2d');let W=0,H=0,raf=0,col={},tags=[];
+const X=x=>(x-121.52)*100.8,Y=y=>(25.045-y)*110.9;          // 公里
+const px=o=>[(o.x!=null?X(o.x)-view.x:0)*view.k+W/2,(Y(o.y)-view.y)*view.k+H/2];
+const colors=()=>{const s=getComputedStyle(document.documentElement),p=document.createElement('i');document.body.append(p);
+  for(const c of['sea','tp','nt','line','c0','c1','c2','c3','c4']){p.style.color=`var(--${c})`;col[c]=getComputedStyle(p).color}p.remove()};
+const wide=()=>({x:0,y:.4,k:Math.min(W/24,H/20)});
+const draw=()=>{if(!raf)raf=requestAnimationFrame(paint)};
+const paint=()=>{raf=0;if(!W||!view)return;const k=view.k;
+  g.fillStyle=col.sea;g.fillRect(0,0,W,H);g.lineJoin='round';
+  for(const d of D.dist){g.beginPath();for(const r of d.g)for(let i=0;i<r.length;i+=2){const x=(X(r[i])-view.x)*k+W/2,y=(Y(r[i+1])-view.y)*k+H/2;i?g.lineTo(x,y):g.moveTo(x,y)}
+    g.fillStyle=d.c?col.nt:col.tp;g.fill();g.strokeStyle=col.line;g.lineWidth=S.fd===d.c+d.n?3:1;if(S.fd===d.c+d.n)g.strokeStyle='#fff';g.stroke()}
+  const tl=k>28&&tiles(k),fg=tl?'#0b3d8a':'#ffffff';
+  g.textAlign='center';g.textBaseline='middle';
+  const [cx,cy]=px(S.c);
+  if(k>28){g.strokeStyle=fg+'a0';g.lineWidth=1.500;g.setLineDash([5,5]);for(const[r,t]of[[.5,'500 公尺'],[1,'1 公里']]){g.beginPath();g.arc(cx,cy,r*k,0,7);g.stroke();if(r*k>46){g.fillStyle=fg;g.font='700 13px "Noto Sans TC",sans-serif';g.fillText(t,cx,cy-r*k-9)}}g.setLineDash([])}
+  const rs=Math.max(1.900,Math.min(6,1.300+Math.sqrt(k)/3.200))*(S.mode==='road'?.8:1);let vis=[];
+  for(const o of out){if(o.b)continue;const[x,y]=px(o);if(x<-20||y<-20||x>W+20||y>H+20)continue;vis.push([o,x,y])}
+  const box=[],hit=(x,y,w,h)=>box.some(b=>x<b[0]+b[2]&&b[0]<x+w&&y<b[1]+b[3]&&b[1]<y+h);
+  tags=vis;
+  for(const[o,x,y]of vis){g.beginPath();g.arc(x,y,rs*(.8+Math.min(1,Math.sqrt(o.t)/30)*.7),0,7);g.fillStyle=col['c'+mt(o)];g.fill();if(k>28){g.strokeStyle='#04275c';g.lineWidth=1;g.stroke()}}
+  if(k<75&&!tl){g.font='700 13px "Noto Sans TC",sans-serif';for(const d of D.dist){const[x,y]=px(d.ce);if(x<20||y<14||x>W-20||y>H-14||d.w*k<34||hit(x-22,y-9,44,18))continue;box.push([x-22,y-9,44,18]);const t=d.n.slice(0,-1);g.strokeStyle='#04275cb0';g.lineWidth=3.500;g.strokeText(t,x,y);g.fillStyle='#fff';g.fillText(t,x,y)}}
+  if(k>42&&!tl){g.font='700 14px "Noto Sans TC",sans-serif';for(const m of MARKS){if(m.n===S.c.n)continue;const[x,y]=px(m);if(x<0||y<0||x>W||y>H)continue;const w=g.measureText(m.n).width;if(hit(x-w/2,y-20,w,28))continue;box.push([x-w/2-2,y-22,w+4,30]);g.fillStyle='#fff';g.fillRect(x-3,y-3,6,6);g.strokeStyle='#04275c';g.lineWidth=4;g.strokeText(m.n,x,y-13);g.fillText(m.n,x,y-13)}}
+  if(k>62){g.font='700 15px "Barlow Semi Condensed",sans-serif';box.push([cx-14,cy-34,28,38]);
+    for(const[o,x,y]of vis.slice().sort((a,b)=>Math.hypot(a[1]-cx,a[2]-cy)-Math.hypot(b[1]-cx,b[2]-cy))){const v=ml(o);if(v==null)continue;const t=String(v),w=v==='滿'||v==='免'?25:t.length*8+12;if(hit(x-w/2-1,y-11,w+2,22))continue;box.push([x-w/2-1,y-11,w+2,22]);
+      const z=mt(o);g.fillStyle=col['c'+z];g.strokeStyle='#04275c';g.lineWidth=1;g.beginPath();g.roundRect(x-w/2,y-10,w,20,5);g.fill();g.stroke();g.fillStyle=z===4?'#fff':z===1?'#0b4fb3':'#0d1b33';g.fillText(t,x,y+1)}}
+  const s=S.sel&&by.get(S.sel);if(s&&!s.b){const[x,y]=px(s);g.beginPath();g.arc(x,y,17,0,7);g.strokeStyle='#fff';g.lineWidth=4;g.stroke();g.strokeStyle='#ee3a2c';g.lineWidth=2;g.stroke()}
+  if(k>20){g.beginPath();g.moveTo(cx,cy);g.bezierCurveTo(cx-15,cy-15,cx-12,cy-33,cx,cy-33);g.bezierCurveTo(cx+12,cy-33,cx+15,cy-15,cx,cy);g.fillStyle='#ee3a2c';g.fill();g.strokeStyle='#fff';g.lineWidth=2;g.stroke();g.beginPath();g.arc(cx,cy-20,4,0,7);g.fillStyle='#fff';g.fill()}};
+const TC=new Map();let bad=0;
+const tiles=k=>{if(bad>8)return false;const z=Math.max(11,Math.min(18,Math.ceil(Math.log2(k*Math.min(2,devicePixelRatio||1)*141.8)-.25))),n=2**z;
+  const lon=x=>x/100.8+121.52,lat=y=>25.045-y/110.9,tx=l=>(l+180)/360*n,ty=a=>{a*=Math.PI/180;return(1-Math.asinh(Math.tan(a))/Math.PI)/2*n},ly=t=>Math.atan(Math.sinh(Math.PI*(1-2*t/n)))*180/Math.PI;
+  const x0=Math.floor(tx(lon(view.x-W/2/k))),x1=Math.floor(tx(lon(view.x+W/2/k))),y0=Math.floor(ty(lat(view.y-H/2/k))),y1=Math.floor(ty(lat(view.y+H/2/k)));let any=0;
+  for(let x=x0;x<=x1;x++)for(let y=y0;y<=y1;y++){const id=z+'/'+y+'/'+x;let t=TC.get(id);
+    if(!t){t=new Image();t.onload=()=>{t.ok=1;bad=0;draw()};t.onerror=()=>{bad++;draw()};t.src='https://wmts.nlsc.gov.tw/wmts/EMAP/default/GoogleMapsCompatible/'+id;TC.set(id,t);if(TC.size>260)TC.delete(TC.keys().next().value)}
+    if(t.ok){const a=(X(x/n*360-180)-view.x)*k+W/2,b=(X((x+1)/n*360-180)-view.x)*k+W/2,c=(Y(ly(y))-view.y)*k+H/2,e=(Y(ly(y+1))-view.y)*k+H/2;g.drawImage(t,Math.floor(a),Math.floor(c),Math.ceil(b)-Math.floor(a),Math.ceil(e)-Math.floor(c));any=1}}
+  if(any&&dark()){g.fillStyle='#04122e8c';g.fillRect(0,0,W,H);return false}
+  return!!any};
+const dark=()=>{const t=document.documentElement.dataset.theme;return t?t==='dark':matchMedia('(prefers-color-scheme:dark)').matches};
+const clamp=v=>{v.k=Math.max(Math.min(W/100,H/80),Math.min(520,v.k));v.x=Math.max(-32,Math.min(52,v.x));v.y=Math.max(-32,Math.min(44,v.y));return v};
+let an=0;const calm=matchMedia('(prefers-reduced-motion:reduce)');
+const fly=t=>{cancelAnimationFrame(an);t=clamp(t);if(!view||calm.matches||document.hidden){view=t;return draw()}const a={...view},t0=performance.now();
+  const f=now=>{const p=Math.min(1,(now-t0)/380),e=1-(1-p)**3;view={x:a.x+(t.x-a.x)*e,y:a.y+(t.y-a.y)*e,k:a.k*(t.k/a.k)**e};draw();if(p<1)an=requestAnimationFrame(f)};an=requestAnimationFrame(f)};
+const near=(o,r=1.150)=>fly({x:X(o.x),y:Y(o.y),k:Math.min(W,H)/2/r});
+const zoomAt=(f,x=W/2,y=H/2)=>{const wx=(x-W/2)/view.k+view.x,wy=(y-H/2)/view.k+view.y,k=clamp({...view,k:view.k*f}).k;return clamp({k,x:wx-(x-W/2)/k,y:wy-(y-H/2)/k})};
+const ro=new ResizeObserver(()=>{const r=cv.getBoundingClientRect(),d=Math.min(3,devicePixelRatio||1);if(!r.width)return;const first=!W;W=r.width;H=r.height;cv.width=W*d;cv.height=H*d;g.setTransform(d,0,0,d,0,0);if(first||!view)view=S.view||wide();paint()});
+const pt=new Map();let mv=0,gap=0;
+const at=e=>{const r=cv.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]};
+cv.addEventListener('pointerdown',e=>{cancelAnimationFrame(an);try{cv.setPointerCapture(e.pointerId)}catch{}pt.set(e.pointerId,at(e));if(pt.size===1)mv=0;gap=0});
+cv.addEventListener('pointermove',e=>{const o=pt.get(e.pointerId);if(!o)return;const n=at(e);
+  if(pt.size===1){mv+=Math.hypot(n[0]-o[0],n[1]-o[1]);if(mv>6){view=clamp({k:view.k,x:view.x-(n[0]-o[0])/view.k,y:view.y-(n[1]-o[1])/view.k});draw()}pt.set(e.pointerId,n)}
+  else{mv=99;const b=[...pt.values()],m0=[(b[0][0]+b[1][0])/2,(b[0][1]+b[1][1])/2];pt.set(e.pointerId,n);const a=[...pt.values()],d=Math.hypot(a[0][0]-a[1][0],a[0][1]-a[1][1]),m=[(a[0][0]+a[1][0])/2,(a[0][1]+a[1][1])/2];
+    if(gap)view=zoomAt(d/gap,m[0],m[1]);view=clamp({k:view.k,x:view.x-(m[0]-m0[0])/view.k,y:view.y-(m[1]-m0[1])/view.k});gap=d;draw()}});
+const up=e=>{const had=pt.delete(e.pointerId);gap=0;if(!had||e.type!=='pointerup'||pt.size||mv>6){keep();return}
+  const[x,y]=at(e);let b=null,m=view.k>28?20:0;for(const t of tags){const q=Math.hypot(t[1]-x,t[2]-y);if(q<m){m=q;b=t[0]}}
+  if(b)return pick(b.i,1);
+  center({n:'地圖上的位置',x:(x-W/2)/view.k+view.x,y:0,raw:(y-H/2)/view.k+view.y})};
+cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
+cv.addEventListener('wheel',e=>{e.preventDefault();const[x,y]=at(e);view=zoomAt(Math.exp(-e.deltaY*.0022),x,y);draw()},{passive:false});
+$('#zoom').onclick=e=>{const b=e.target.closest('button');if(!b)return;+b.dataset.z?fly(zoomAt(+b.dataset.z)):fly(wide())};
+
+/* ---------- 操作 ---------- */
+const center=c=>{if(c.raw!=null)c={n:c.n,x:c.x/100.8+121.52,y:25.045-c.raw/110.9};S.c=c;S.sel=null;S.n=30;S.fd='';$('#fd').value='';S.sort='d';$('#sort').value='d';paintF();refresh();$('#list').scrollTop=0;near(c,view.k>60?Math.min(W,H)/2/view.k:1.150)};
+const pick=(i,scroll)=>{const o=by.get(i);if(!o)return;S.sel=S.sel===i&&!scroll?null:i;lists();draw();keep();
+  if(S.sel&&!o.b&&S.tab==='find'){const[x,y]=px(o);if(x<30||y<30||x>W-60||y>H-40||view.k<40)near(o,view.k>60?Math.min(W,H)/2/view.k:1)}
+  if(scroll){const el=$(`#rows [data-i="${CSS.escape(i)}"]`);if(el)$('#list').scrollTop=el.offsetTop-$('#list').offsetTop}};
+const paintF=()=>{$$('[data-f]').forEach(b=>{b.setAttribute('aria-pressed',!!S[b.dataset.f]);b.hidden=S.mode==='road'&&(b.dataset.f!=='hf'||!LV.road)});$$('#lab button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.l===lab()));$('#lab').hidden=S.mode==='road'&&!LV.road;
+  $('#key').innerHTML=lab()==='p'?'<span>每小時</span><span><i style="background:var(--c1)"></i>30 以下</span><span><i style="background:var(--c2)"></i>31–60</span><span><i style="background:var(--c3)"></i>61–100</span><span><i style="background:var(--c4)"></i>更高（元）</span>':'<span><i style="background:var(--c1)"></i>有空位</span><span><i style="background:var(--c3)"></i>快滿</span><span><i style="background:var(--c4)"></i>已滿</span><span><i style="background:var(--c0)"></i>無即時</span>';
+  $('#fd').classList.toggle('set',!!S.fd);$('#fp').classList.toggle('set',!!S.fp);$$('#mode button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===S.mode))};
+const tab=t=>{S.tab=t;$$('main').forEach(m=>m.classList.toggle('on',m.id===t));$$('nav button').forEach(b=>b.dataset.t===t?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));$('#sb').hidden=$('#mode').hidden=t!=='find';if(t==='car')car();lists();keep()};
+const byN=new Map();
+const suggest=()=>{const q=norm(S.q);$('#qx').hidden=!S.q;const L=q?[...MARKS.filter(m=>norm(m.n).includes(q)).map(m=>['m',m.n,'地標']),...D.dist.filter(d=>norm(d.n).includes(q)).map(d=>['d',d.c+d.n,CITY[d.c]])].slice(0,5):MARKS.filter((m,i)=>[0,8,1,21,29,16,31,36].includes(i)).map(m=>['m',m.n,'地標']);
+  const lot=q&&D[S.mode]?D[S.mode].filter(o=>norm(o.n).includes(q)).slice(0,4).map(o=>['o',o.i,dist(km(o,S.c)),o.n]):[];
+  const A=[...L,...lot];$('#sug').innerHTML=A.map(a=>`<button data-k="${a[0]}" data-v="${esc(a[1])}">${esc(a[3]||(a[0]==='d'?a[1].slice(1):a[1]))}<span>${esc(a[2])}</span></button>`).join('');$('#sug').hidden=!A.length||document.activeElement!==$('#q')};
+const choose=b=>{const{k,v}=b.dataset;S.q='';$('#q').value='';$('#q').blur();$('#sug').hidden=true;$('#qx').hidden=true;
+  if(k==='m')center(MARKS.find(m=>m.n===v));else if(k==='d')district(v);else{const o=by.get(v);S.c={n:o.n,x:o.x,y:o.y};S.n=30;S.fd='';$('#fd').value='';paintF();run();S.sel=null;pick(v,1);near(o,.9)}};
+const district=v=>{S.fd=v;$('#fd').value=v;S.n=30;S.sel=null;const d=D.dist.find(d=>d.c+d.n===v);if(d){S.c={n:d.n,...{x:d.ce.x,y:d.ce.y}};const[a,b,c,e]=d.bb;fly({x:(a+c)/2,y:(b+e)/2,k:Math.min(W/(c-a),H/(e-b))*.9})}paintF();refresh();$('#list').scrollTop=0};
+let tm=0;
+$('#q').addEventListener('input',e=>{S.q=e.target.value.trim();suggest();clearTimeout(tm);tm=setTimeout(()=>{S.n=30;S.sel=null;refresh()},160)});
+$('#q').addEventListener('focus',suggest);$('#q').addEventListener('blur',()=>setTimeout(()=>{$('#sug').hidden=true},180));
+$('#q').addEventListener('keydown',e=>{if(e.key==='Enter'){const b=$('#sug button[data-k=m],#sug button[data-k=d]');b&&S.q?choose(b):e.target.blur()}if(e.key==='Escape')e.target.blur()});
+$('#sug').addEventListener('pointerdown',e=>e.preventDefault());$('#sug').onclick=e=>{const b=e.target.closest('button');b&&choose(b)};
+const clearQ=()=>{S.q='';$('#q').value='';$('#qx').hidden=true};
+$('#qx').onclick=()=>{clearQ();refresh();$('#q').focus()};
+$('#mode').onclick=async e=>{const b=e.target.closest('button');if(!b||b.dataset.m===S.mode)return;S.mode=b.dataset.m;S.sel=null;S.n=30;paintF();if(!D[S.mode]){out=[];$('#rows').innerHTML='';$('#more').innerHTML='';$('#ttl').textContent='讀取停車資料…';$('#sub').textContent='';draw();await load(S.mode)}refresh()};
+$('#fd').onchange=e=>e.target.value?district(e.target.value):(S.fd='',paintF(),refresh());
+$('#fp').onchange=e=>{S.fp=+e.target.value;S.n=30;paintF();refresh()};$('#sort').onchange=e=>{S.sort=e.target.value;S.n=30;refresh();$('#list').scrollTop=0};
+$$('[data-f]').forEach(b=>b.onclick=()=>{S[b.dataset.f]=S[b.dataset.f]?0:1;S.n=30;paintF();refresh()});
+$('#more').onclick=e=>{if(e.target.id==='mb'){S.n+=30;lists()}if(e.target.id==='clr'){clearQ();Object.assign(S,{fd:'',fp:0,hf:0,h24:0,ev:0,hc:0,pg:0});$('#fd').value='';$('#fp').value='0';paintF();refresh()}};
+for(const u of['#rows','#frows'])$(u).onclick=e=>{const li=e.target.closest('[data-i]');if(!li)return;const i=li.dataset.i,a=e.target.closest('[data-a]');
+  if(a){const o=by.get(i)||P.fav.get(i);a.dataset.a==='fav'?setFav(o):startCar(o)}else if(e.target.closest('.row')){if(u==='#rows'||by.has(i))pick(i);else{S.sel=S.sel===i?null:i;lists()}}};
+document.querySelector('nav').onclick=e=>{const b=e.target.closest('button');b&&tab(b.dataset.t)};
+$('#cnear').onclick=()=>{tab('find');toast('點開停車地點，再按「停在這裡」')};
+let tt=0;const toast=(t,l,f)=>{const T=$('#toast'),b=T.querySelector('button');T.querySelector('span').textContent=t;b.hidden=!l;b.textContent=l||'';b.onclick=()=>{T.hidden=true;f&&f()};T.hidden=false;clearTimeout(tt);tt=setTimeout(()=>{T.hidden=true},6000)};
+
+/* ---------- 收藏與我的車（存在這支手機的瀏覽器） ---------- */
+const slim=o=>{const{k,D,v,vm,vh,vp,ve,...r}=o;return r};
+const keep=()=>{try{localStorage.setItem(K,JSON.stringify({fav:[...P.fav.values()],car:P.car,c:S.c,mode:S.mode}))}catch{}};
+const setFav=o=>{const s=slim(o),had=P.fav.has(o.i);had?P.fav.delete(o.i):P.fav.set(o.i,s);lists();keep();if(had)toast('已取消收藏','復原',()=>{if(!P.fav.has(o.i))setFav(o)})};
+const saveCar=()=>{keep();car()};
+const startCar=o=>{const old=P.car;P.car={o:slim(o),t:Date.now(),f:'',g:''};saveCar();tab('car');toast('已記下停車位置','復原',()=>{P.car=old;saveCar();if(!old)tab('find')})};
+const loc=t=>{const d=new Date(t-new Date(t).getTimezoneOffset()*6e4);return d.toISOString().slice(0,16)};
+const fee=(o,min)=>{const r=o.r||[];if(o.u==='f')return'免費';if(o.u==='t')return'每次約 '+(r[0]===r[1]?r[0]:r.join('–'))+' 元';
+  if(!(o.u==='h'||o.u==='q')||!r.length||!r[0]||/免費，第|第1次/.test(o.p||''))return'';
+  let u=Math.max(1,Math.ceil(min/30));if(/未滿1小時以1小時計/.test(o.p||''))u=Math.max(2,u);const a=Math.round(r[0]*u/2),b=Math.round(r[1]*u/2);return'目前約 '+(a===b?a.toLocaleString():a.toLocaleString()+'–'+b.toLocaleString())+' 元'};
+const car=()=>{const c=P.car;$('#cempty').hidden=!!c;$('#cbox').hidden=!c;$('#ntab').textContent=c?'停車中':'我的車';if(!c)return;
+  const min=Math.max(0,Math.floor((Date.now()-c.t)/6e4)),d=Math.floor(min/1440),h=Math.floor(min%1440/60),m=min%60,f=fee(c.o,min);
+  $('#cn').textContent=c.o.n;$('#cs').textContent=c.o.d+(c.o.a?' '+c.o.a:'');
+  $('#el').innerHTML=(d?d+'<small>天</small>':'')+(h||d?h+'<small>小時</small>':'')+m+'<small>分</small>';
+  $('#fee').textContent=f||'費用請看現場費率';$('#fn').textContent=f&&f!=='免費'?'以每半小時計費估算，沒有計入當日上限、免費時段或折扣。':'';
+  for(const[s,v]of[['#cf',c.f],['#cg',c.g],['#ct',loc(c.t)]])if(document.activeElement!==$(s))$(s).value=v||'';
+  $('#cgo').href=nav(c.o,'walking')};
+for(const[s,k]of[['#cf','f'],['#cg','g']]){$(s).addEventListener('input',e=>{if(!P.car)return;P.car={...P.car,[k]:e.target.value};keep()})}
+$('#ct').addEventListener('change',e=>{const t=new Date(e.target.value).getTime();if(P.car&&t){P.car={...P.car,t:Math.min(t,Date.now())};saveCar()}});
+$('#cend').onclick=()=>{const old=P.car;P.car=null;saveCar();toast('已結束停車','復原',()=>{P.car=old;saveCar()})};
+setInterval(()=>{if(P.car)car()},20000);
+/* ---------- 即時空位 ---------- */
+const TPE='https://tcgbusfs.blob.core.windows.net/blobtcmsv/';
+const get=async(u,ms=20000)=>{const c=new AbortController(),t=setTimeout(()=>c.abort(),ms);try{const r=await fetch(u,{signal:c.signal,cache:'no-store'});if(!r.ok)throw Error(r.status);return await r.text()}finally{clearTimeout(t)}};
+const csv=t=>{const R=[];let r=[],f='',q=0;t=t.replace(/^\uFEFF/,'');for(let i=0;i<t.length;i++){const c=t[i];if(q){if(c==='"'){if(t[i+1]==='"'){f+=c;i++}else q=0}else f+=c}else if(c==='"')q=1;else if(c===','){r.push(f);f=''}else if(c==='\n'){r.push(f.replace(/\r$/,''));R.push(r);r=[];f=''}else f+=c}if(f||r.length){r.push(f);R.push(r)}
+  const h=R.shift().map(s=>s.trim().toUpperCase());return R.filter(r=>r.length>1).map(r=>Object.fromEntries(h.map((k,i)=>[k,(r[i]??'').trim()])))};
+const pos=v=>{v=parseInt(v,10);return v>=0?v:null};
+const tpe=async()=>{const j=JSON.parse(await get(TPE+'TCMSV_allavailable.json')),d=j.data||j,A=d.park||d.PARK;if(!A?.length)throw 0;const w=(p,k)=>pos(p[k]??p[k.toUpperCase()]);
+  for(const p of A){const o=by.get(String(p.id??p.ID));if(!o)continue;o.v=w(p,'availablecar');o.vm=w(p,'availablemotor');o.vh=w(p,'availablehandicap');o.vp=w(p,'availablepregnancy');
+    const g=p.ChargeStation?.scoketStatusList;if(Array.isArray(g)&&g.length){o.ve=g.filter(z=>/待機|可用|空/.test(z.spot_status||'')).length;o.ev=g.length}}
+  const m=/(\w{3}) (\d+) (\d+):(\d+):\d+ \w+ (\d{4})/.exec(d.UPDATETIME||'');LV.feed=m?Date.UTC(+m[5],'JanFebMarAprMayJunJulAugSepOctNovDec'.indexOf(m[1])/3,+m[2],+m[3]-8,+m[4]):0};
+const ntp=async()=>{const t=await get('ntpc/avail');if(!/AVAILABLECAR/i.test(t.slice(0,200)))throw 0;const seen=new Set();
+  for(const p of csv(t)){const o=by.get('NTPC_'+p.ID);if(!o)continue;const v=pos(p.AVAILABLECAR);if(!seen.has(o)||v!=null)o.v=v;seen.add(o)}};
+const wgs=(x,y)=>{const a=6378137,f=1/298.257222101,e2=f*(2-f),ep=e2/(1-e2),k0=.9999,M=y/k0,mu=M/(a*(1-e2/4-3*e2**2/64-5*e2**3/256)),e1=(1-Math.sqrt(1-e2))/(1+Math.sqrt(1-e2));
+  const p=mu+(3*e1/2-27*e1**3/32)*Math.sin(2*mu)+(21*e1**2/16-55*e1**4/32)*Math.sin(4*mu)+151*e1**3/96*Math.sin(6*mu),s=Math.sin(p),c=Math.cos(p),T=Math.tan(p)**2,C=ep*c*c,N=a/Math.sqrt(1-e2*s*s),R=a*(1-e2)/(1-e2*s*s)**1.5,d=(x-250000)/(N*k0);
+  return[(p-N*Math.tan(p)/R*(d*d/2-(5+3*T+10*C-4*C*C-9*ep)*d**4/24))*180/Math.PI,121+(d-(1+2*T+C)*d**3/6)/c*180/Math.PI]};
+const fees=p=>{const q=p.replace(/,/g,''),m=re=>[...q.matchAll(re)].map(z=>+z[1]).filter(v=>v>0&&v<=600),a=m(/小型車計時(\d+)元/g),b=m(/小型車計次(\d+)元/g),z=v=>[Math.min(...v),Math.max(...v)];
+  return a.length?[z(a),'h']:b.length?[z(b),'t']:/小型車免費/.test(q)?[[0,0],'f']:/小型車月租/.test(q)?[[],'m']:[[],'']};
+const full=async()=>{let t='';const u='ntpc/lots';try{const C=await caches.open('tpnt');const h=await C.match(u);if(h&&Date.now()-+h.headers.get('x-at')<864e5)t=await h.text();else{t=await get(u,40000);if(/TOTALCAR/i.test(t.slice(0,400)))await C.put(u,new Response(t,{headers:{'x-at':String(Date.now())}}))}}catch{if(!t)t=await get(u,40000)}
+  if(!/TOTALCAR/i.test(t.slice(0,400)))return;const Z=new Map(D.dist.filter(d=>d.c).map(d=>[d.n,d]));let n=0;
+  for(const p of csv(t)){const car=pos(p.TOTALCAR);if(!car||!Z.has(p.AREA)||!p.NAME)continue;const i='NTPC_'+p.ID;let o=by.get(i);const[r,u]=fees(p.PAYEX||''),h=/^0~24時/.test(p.SERVICETIME||'')?'24 小時':p.SERVICETIME||'';
+    if(!o){const x=+p.TW97X,y=+p.TW97Y,[la,lo]=x>2e5&&y>2.6e6?wgs(x,y):[0,0],b=Z.get(p.AREA).bb,ok=la&&X(lo)>b[0]-.6&&X(lo)<b[2]+.6&&Y(la)>b[1]-.6&&Y(la)<b[3]+.6;
+      o={i,c:1,d:p.AREA,n:p.NAME.replace(/\s+/g,' '),a:(p.ADDRESS||'').replace(/^(新北市)?/,'').replace(p.AREA,''),y:ok?la:25,x:ok?lo:121.5};if(!ok)o.b=1;by.set(i,o);D.lot.push(o);n++}
+    Object.assign(o,{t:car,p:p.PAYEX||'',h,r,u});o.k=norm(o.n+o.a+CITY[1]+o.d)}
+  return n};
+const live=async()=>{if(LV.busy||!D.lot)return;LV.busy=1;$('#re').classList.add('spin');const R=await Promise.allSettled([tpe(),ntp()]);
+  R.forEach((r,i)=>{LV.err[i]=r.status==='rejected'?1:0});if(R.some(r=>r.status==='fulfilled'))LV.at=Date.now();LV.busy=0;$('#re').classList.remove('spin');if(S.mode==='lot')refresh()};
+$('#re').onclick=live;setInterval(()=>{if(!document.hidden&&Date.now()-LV.at>17e4)live()},15000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now()-LV.at>6e4)live()});
+$('#rl button').onclick=async e=>{const b=e.target;b.disabled=true;b.textContent='下載路邊資料中…';try{const t=await get(TPE+'TCMSV_roadquery.xml',90000);let n=0;
+    for(const m of t.matchAll(/<ROAD\b[^>]*>([\s\S]*?)<\/ROAD>/g)){const o=by.get('R_'+(/<roadSegID>\s*([^<\s]+)/.exec(m[1])||[])[1]);if(!o)continue;let a=pos((/<roadSegAvail>\s*(-?\d+)/.exec(m[1])||[])[1]);
+      if(a==null){const c=[...m[1].matchAll(/<cellStatus>\s*(\d)/g)].map(z=>z[1]);if(c.some(z=>z==='1'||z==='2'))a=c.filter(z=>z==='2').length}o.v=a;n++}
+    if(!n)throw 0;LV.road=Date.now();b.textContent='更新臺北市路邊空格（約 8 MB）'}catch{b.textContent='讀取失敗，再試一次';}b.disabled=false;paintF();refresh()};
+$('#lab').onclick=e=>{const b=e.target.closest('button');if(b){S.lab=b.dataset.l;paintF();draw()}};
+const where=()=>new Promise((y,n)=>{if(!navigator.geolocation)return n();navigator.geolocation.getCurrentPosition(p=>y({n:'我的位置',y:p.coords.latitude,x:p.coords.longitude}),n,{enableHighAccuracy:true,timeout:12000,maximumAge:20000})});
+const locate=async()=>{try{const c=await where();if(c.y<24.6||c.y>25.4||c.x<121.2||c.x>122.1)return toast('你目前不在雙北，可以改用搜尋選地點');center(c)}catch{toast('拿不到定位。請在瀏覽器設定允許這個網站使用位置')}};
+$('#gps').onclick=locate;
+$('#chere').onclick=async()=>{try{const c=await where();startCar({i:'GPS'+Date.now(),c:0,d:'',n:'目前位置',a:new Date().toLocaleDateString('zh-TW')+' 記錄',y:c.y,x:c.x,r:[],u:'',p:''})}catch{toast('拿不到定位，請改用「選停車場」')}};
+
+/* ---------- 載入 ---------- */
+const SIZE={lot:528137,road:596000},FILE={lot:'lots.json',road:'roads.json'},busy={};
+const load=m=>busy[m]||=(async()=>{const bar=$('#load'),b=bar.firstElementChild;bar.hidden=false;b.style.width='4%';
+  try{const r=await fetch(FILE[m]);if(!r.ok)throw 0;let t='';
+    if(r.body?.getReader){const rd=r.body.getReader(),td=new TextDecoder();let n=0;for(;;){const{done,value}=await rd.read();if(done)break;n+=value.length;t+=td.decode(value,{stream:true});b.style.width=Math.min(100,n/SIZE[m]*100)+'%'}t+=td.decode()}else t=await r.text();
+    const A=JSON.parse(t);for(const o of A){o.k=norm(o.n+(o.a||'')+CITY[o.c]+o.d);by.set(o.i,o)}D[m]=A}
+  catch{busy[m]=null;$('#ttl').textContent='資料讀取失敗';$('#sub').textContent='請重新整理頁面再試一次。'}
+  bar.hidden=true})();
+const start=async d=>{let L={};try{L=JSON.parse(localStorage.getItem(K))||{}}catch{}
+  P.fav=new Map((L.fav||[]).map(o=>[o.i,o]));P.car=L.car||null;if(L.c&&L.c.x)S.c=L.c;
+  if(d&&d.S){Object.assign(S,d.S);$('#q').value=S.q}
+  colors();ro.observe(cv);paintF();$('#fp').value=String(S.fp);$('#sort').value=S.sort;tab(S.tab);car();
+  const first=load(S.mode);
+  try{const G=await(await fetch('districts.json')).json();for(const q of G){let a=1e9,b=1e9,c=-1e9,e=-1e9,A=0,sx=0,sy=0;const r=q.g[0];for(let i=0;i<r.length;i+=2){const x=X(r[i]),y=Y(r[i+1]),j=(i+2)%r.length,x2=X(r[j]),y2=Y(r[j+1]),z=x*y2-x2*y;A+=z;sx+=(x+x2)*z;sy+=(y+y2)*z;a=Math.min(a,x);b=Math.min(b,y);c=Math.max(c,x);e=Math.max(e,y)}
+      q.bb=[a,b,c,e];q.w=c-a;q.ce={x:sx/(3*A)/100.8+121.52,y:25.045-sy/(3*A)/110.9}}
+    D.dist=G;$('#fd').insertAdjacentHTML('beforeend',[0,1].map(c=>`<optgroup label="${CITY[c]}">${G.filter(z=>z.c===c).map(z=>`<option value="${c+esc(z.n)}">${esc(z.n)}</option>`).join('')}</optgroup>`).join(''));$('#fd').value=S.fd;draw()}catch{}
+  if(S.mode!=='lot')await load('lot');await first;if(D[S.mode])refresh();
+  navigator.permissions?.query({name:'geolocation'}).then(p=>{if(p.state==='granted'&&S.tab==='find')locate()}).catch(()=>{});
+  live().then(full).then(n=>{if(n==null)return;const at=LV.at;ntp().catch(()=>{}).then(()=>{LV.at=at;if(S.mode==='lot')refresh()})}).catch(()=>{});
+  document.fonts?.ready.then(draw)};
+const mo=new MutationObserver(()=>{colors();draw()});mo.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+matchMedia('(prefers-color-scheme:dark)').addEventListener('change',()=>{colors();draw()});
+start();
+}
+</script>
+</body>
+</html>
