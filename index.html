@@ -102,7 +102,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor
       <div id="more"></div>
       <footer>
         <p><b>空位每 3 分鐘自動更新。</b>臺北市讀取停車管理工程處資料，新北市讀取交通局資料。「無即時」表示沒有回傳空位數。路邊空格需手動更新，新北市只計一般汽車格，非收費時段不顯示。臺北市路邊的官方空格常有誤，這裡採保守計算，「存疑」表示官方說有空格但不太可信。數字可能有落差，實際車位、收費與開放時間以現場為準。</p>
-        <p>臺北市停車場與路邊格的位置、費率為 2026 年 12 月 14 日版（經 <a href="https://github.com/alananaone/good-parking-data" target="_blank" rel="noopener">good-parking-data</a> 整理）。底圖：內政部國土測繪中心。定位只在你的手機上使用，不會傳出去。</p>
+        <p>臺北市停車場與路邊格的位置、費率為 2026 年 12 月 14 日版（經 <a href="https://github.com/alananaone/good-parking-data" target="_blank" rel="noopener">good-parking-data</a> 整理）。底圖：內政部國土測繪中心。路口攝影機位置：臺北市交通管制工程處。定位只在你的手機上使用，不會傳出去。</p>
       </footer>
     </div>
   </section>
@@ -127,6 +127,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor
 .av.few{color:light-dark(#b85200,#ffa95c)}.av.full{color:light-dark(#d92c1f,#ff7d72);font-size:24px}#rl{padding:4px 16px 10px}#rl .btn{width:100%}
 #more{padding:14px 16px;text-align:center}#more .btn{width:100%}
 footer{padding:14px 16px 26px;font-size:14px;color:var(--mut)}footer p{margin:0 0 8px;max-width:70ch}footer b{color:var(--ink)}
+.cam a{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:44px;border-bottom:1px solid color-mix(in srgb,currentColor 15%,transparent)}.cam small{flex:none;color:var(--mut)}.cam b,.cam span{display:block}.cam span{font-size:13px;color:var(--mut);margin-top:6px}
 .none{padding:22px 16px}.none p{margin:0 0 12px}
 @media(max-width:420px){.det{margin-left:0}}
 </style>
@@ -206,6 +207,10 @@ const run=()=>{const A=D[S.mode];if(!A){out=[];return}
   const v=o=>o.u==='f'?0:top(o)==null?1e4:top(o);
   out.sort(S.sort==='p'?(a,b)=>v(a)-v(b)||a.D-b.D:S.sort==='v'?(a,b)=>(b.v??-1)-(a.v??-1)||a.D-b.D:(a,b)=>a.D-b.D)};
 const star='<svg viewBox="0 0 24 24"><path d="m12 3.500 2.600 5.400 5.900.8-4.300 4.100 1.100 5.900L12 16.800l-5.300 2.900 1.100-5.900L3.500 9.700l5.900-.8z"/></svg>';
+/* 附近路口畫面：只放連結，500 公尺內最近兩支 */
+let CAM=[];const cams=()=>CAM.length?0:fetch('cams.json').then(r=>r.ok?r.json():[]).then(c=>{CAM=c.map(([i,n,y,x])=>({i,n,y,x}));if(S.sel)lists()}).catch(()=>{});
+const camsOf=o=>{if(!o.y||o.b)return'';const L=CAM.map(c=>[km(o,c),c]).filter(z=>z[0]<=.5).sort((a,b)=>a[0]-b[0]).slice(0,2);
+  return L.length?`<p class="cam"><b>附近路口畫面</b>${L.map(([d,c])=>`<a target="_blank" rel="noopener" href="https://livecam.tw/cam/BOT${esc(c.i)}/">${esc(c.n)}<small>${dist(d)}</small></a>`).join('')}<span>開啟 livecam.tw（非官方）。畫面以車流為主，不一定拍得到車格。</span></p>`:''};
 const detail=o=>{const road=isRoad(o),f=P.fav.has(o.i);
   const fee=String(o.p||'').split(road?/\n/:/[;。]/).map(s=>s.trim()).filter(Boolean);
   const w=(v,t)=>v!=null&&v>=0?(t?v+'/'+t:v):t;const n=[[w(o.v,o.t),road?'格':'汽車'],[w(o.vm),'機車空位'],[w(o.ve,o.ev),'充電'],[w(o.vh,o.hc),'身障'],[w(o.vp,o.pg),'婦幼']].filter(z=>z[0]!=null&&z[0]!=='');
@@ -213,6 +218,7 @@ const detail=o=>{const road=isRoad(o),f=P.fav.has(o.i);
   ${fee.length?`<ul>${fee.map(s=>`<li>${esc(s)}</li>`).join('')}</ul>`:''}
   ${road&&o.q?`<p>官方資料另外標示 ${o.q} 個空格，但狀態久未變動、前後矛盾，或長期都顯示空格，沒有計入空位。</p>`:''}
   <p>${road?'收費時段：'+esc(o.h||'資料未提供'):'開放時間：'+esc(o.h||'資料未提供')}${road&&o.u==='q'?'。官方資料只寫金額，計費單位請看現場告示。':''}</p>
+  ${road?camsOf(o):''}
   <div class="act"><a class="btn go" target="_blank" rel="noopener" href="${esc(nav(o))}">導航</a><button class="btn" data-a="park">停在這裡</button><button class="btn ${f?'on':''}" data-a="fav" aria-pressed="${f}">${star}${f?'已收藏':'收藏'}</button></div></div>`};
 const row=(o,d=1)=>{const road=isRoad(o),open=S.sel===o.i;
   const m=[d&&o.D!=null&&o.D<900?dist(o.D):'',Number(o.t).toLocaleString()+' 格',road?(o.h.length<20?o.h:o.h.split(/[，,]/)[0]):o.h.length<14?o.h:''].filter(Boolean).join('　');
@@ -418,7 +424,7 @@ $('#chere').onclick=async()=>{try{const c=await where();startCar({i:'GPS'+Date.n
 
 /* ---------- 載入 ---------- */
 const SIZE={lot:528137,road:596000},FILE={lot:'lots.json',road:'roads.json'},busy={};
-const load=m=>busy[m]||=(async()=>{const bar=$('#load'),b=bar.firstElementChild;bar.hidden=false;b.style.width='4%';
+const load=m=>busy[m]||=(async()=>{if(m==='road')cams();const bar=$('#load'),b=bar.firstElementChild;bar.hidden=false;b.style.width='4%';
   try{const r=await fetch(FILE[m]);if(!r.ok)throw 0;let t='';
     if(r.body?.getReader){const rd=r.body.getReader(),td=new TextDecoder();let n=0;for(;;){const{done,value}=await rd.read();if(done)break;n+=value.length;t+=td.decode(value,{stream:true});b.style.width=Math.min(100,n/SIZE[m]*100)+'%'}t+=td.decode()}else t=await r.text();
     const A=JSON.parse(t);for(const o of A){o.k=norm(o.n+(o.a||'')+CITY[o.c]+o.d);by.set(o.i,o)}D[m]=A}
