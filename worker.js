@@ -2,6 +2,8 @@
 import { onRequestGet as avail } from './functions/ntpc/avail.js';
 import { onRequestGet as lots } from './functions/ntpc/lots.js';
 import { onRequestGet as road } from './functions/ntpc/road.js';
+import { onRequestGet as tpeAvail } from './functions/tpe/avail.js';
+import { onRequestGet as tpeRoad } from './functions/tpe/road.js';
 
 export default {
   async fetch(request, env) {
@@ -9,8 +11,8 @@ export default {
     if (pathname === '/ntpc/avail') return avail();
     if (pathname === '/ntpc/lots') return lots();
     if (pathname === '/ntpc/road') return road();
-    if (pathname === '/tpe/avail') return fetch('https://tcgbusfs.blob.core.windows.net/blobtcmsv/TCMSV_allavailable.xml', { cf: { cacheTtl: 60, cacheEverything: true } });
-    if (pathname === '/tpe/road') return fetch('https://tcgbusfs.blob.core.windows.net/blobtcmsv/TCMSV_roadquery.xml', { cf: { cacheTtl: 60, cacheEverything: true } });
+    if (pathname === '/tpe/avail') return tpeAvail();
+    if (pathname === '/tpe/road') return tpeRoad();
     return env.ASSETS.fetch(request);
   },
 };
