@@ -8,3 +8,7 @@
   to = "https://data.ntpc.gov.tw/api/datasets/b1464ef0-9c7c-4a6f-abf7-6bdf32847e68/csv/file"
   status = 200
 
+[[redirects]]
+  from = "/ntpc/road"
+  to = "https://data.ntpc.gov.tw/api/datasets/54a507c4-c038-41b5-bf60-bbecb9d052c6/csv/file"
+  status = 200

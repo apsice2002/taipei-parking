@@ -97,11 +97,11 @@ canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor
       <div id="head"><p><b id="ttl">讀取停車資料…</b><span id="sub"></span></p>
         <button id="re" aria-label="更新即時空位"><svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.300 6M20 5v6h-6"/></svg></button>
         <select id="sort" aria-label="排序"><option value="d">最近</option><option value="v">空位最多</option><option value="p">最便宜</option></select></div>
-      <div id="rl" hidden><button class="btn">載入臺北市路邊即時空格（約 8 MB）</button></div>
+      <div id="rl" hidden><button class="btn">載入雙北路邊即時空格（流量約 10 MB 以上）</button></div>
       <ul id="rows" class="rows"></ul>
       <div id="more"></div>
       <footer>
-        <p><b>空位每 3 分鐘自動更新。</b>臺北市讀取停車管理工程處資料，新北市讀取交通局資料。「無即時」表示該場沒有回傳空位數。數字可能有落差，實際車位、收費與開放時間以現場為準。</p>
+        <p><b>空位每 3 分鐘自動更新。</b>臺北市讀取停車管理工程處資料，新北市讀取交通局資料。「無即時」表示沒有回傳空位數。路邊空格需手動更新，新北市只計一般汽車格，非收費時段不顯示。數字可能有落差，實際車位、收費與開放時間以現場為準。</p>
         <p>臺北市停車場與路邊格的位置、費率為 2026 年 12 月 14 日版（經 <a href="https://github.com/alananaone/good-parking-data" target="_blank" rel="noopener">good-parking-data</a> 整理）。底圖：內政部國土測繪中心。定位只在你的手機上使用，不會傳出去。</p>
       </footer>
     </div>
@@ -230,7 +230,7 @@ const lists=()=>{
   const F=[...P.fav.values()].map(f=>by.get(f.i)||f);
   $('#frows').innerHTML=F.map(o=>row(o,0)).join('');$('#fempty').hidden=!!F.length};
 const hm=t=>new Date(t).toLocaleTimeString('zh-TW',{hour:'2-digit',minute:'2-digit',hour12:false});
-const status=()=>{if(S.mode==='road')return LV.road?'，'+hm(LV.road)+' 更新（僅臺北市）':'';
+const status=()=>{if(S.mode==='road')return LV.road?'，'+hm(LV.road)+' 更新'+(LV.rerr?.length?'。'+LV.rerr.join('、')+'路邊資料讀不到':''):'';
   const e=[LV.err[0]&&'臺北市',LV.err[1]&&'新北市'].filter(Boolean).join('、');
   return(LV.at?'，'+hm(LV.at)+' 更新':LV.busy?'，讀取空位中…':'')+(e?'。'+e+'即時資料暫時讀不到':'')+(LV.feed&&LV.at-LV.feed>6e5?'。臺北市資料停在 '+hm(LV.feed):'')};
 const refresh=()=>{run();lists();draw();keep()};
@@ -378,10 +378,21 @@ const live=async()=>{if(LV.busy||!D.lot)return;LV.busy=1;$('#re').classList.add(
   R.forEach((r,i)=>{LV.err[i]=r.status==='rejected'?1:0});if(R.some(r=>r.status==='fulfilled'))LV.at=Date.now();LV.busy=0;$('#re').classList.remove('spin');if(S.mode==='lot')refresh()};
 $('#re').onclick=live;setInterval(()=>{if(!document.hidden&&Date.now()-LV.at>17e4)live()},15000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now()-LV.at>6e4)live()});
-$('#rl button').onclick=async e=>{const b=e.target;b.disabled=true;b.textContent='下載路邊資料中…';try{const t=await get(TPE+'TCMSV_roadquery.xml',90000);let n=0;
+/* 新北路邊：只算一般汽車格，parkingstatus 2 視為空位；非收費時段不顯示 */
+const ntpRoad=async()=>{const t=await get('ntpc/road',90000);if(!/parkingstatus/i.test(t.slice(0,300)))throw 0;
+  const split=new Map();for(const o of D.road){if(!o.c)continue;o.v=null;const m=/^(.*)_S\d+$/.exec(o.i);if(m)split.set(m[1],[...split.get(m[1])||[],o])}
+  const acc=new Map();for(const p of csv(t)){if(p.NAME!=='汽車停車位')continue;const id='R_NTPC_'+p.AREACODE+'_'+p.ROADID+'_'+p.ROADNAME;let o=by.get(id);
+    if(!o){const L=split.get(id);if(!L)continue;const q={y:+p.LATITUDE,x:+p.LONGITUDE};o=L.reduce((a,b)=>km(b,q)<km(a,q)?b:a)}
+    const a=acc.get(o)||{on:0,free:0};if(p.ISNOWCASH==='true')a.on=1;if(p.PARKINGSTATUS==='2')a.free++;acc.set(o,a)}
+  if(!acc.size)throw 0;for(const[o,a]of acc)o.v=a.on?a.free:null};
+const tpeRoad=async()=>{const t=await get(TPE+'TCMSV_roadquery.xml',90000);let n=0;
     for(const m of t.matchAll(/<ROAD\b[^>]*>([\s\S]*?)<\/ROAD>/g)){const o=by.get('R_'+(/<roadSegID>\s*([^<\s]+)/.exec(m[1])||[])[1]);if(!o)continue;let a=pos((/<roadSegAvail>\s*(-?\d+)/.exec(m[1])||[])[1]);
       if(a==null){const c=[...m[1].matchAll(/<cellStatus>\s*(\d)/g)].map(z=>z[1]);if(c.some(z=>z==='1'||z==='2'))a=c.filter(z=>z==='2').length}o.v=a;n++}
-    if(!n)throw 0;LV.road=Date.now();b.textContent='更新臺北市路邊空格（約 8 MB）'}catch{b.textContent='讀取失敗，再試一次';}b.disabled=false;paintF();refresh()};
+    if(!n)throw 0};
+$('#rl button').onclick=async e=>{const b=e.target;b.disabled=true;b.textContent='下載路邊資料中…';
+  const R=await Promise.allSettled([tpeRoad(),ntpRoad()]);LV.rerr=['臺北市','新北市'].filter((c,i)=>R[i].status==='rejected');
+  if(LV.rerr.length<2){LV.road=Date.now();b.textContent='更新雙北路邊空格（流量約 10 MB 以上）'}else b.textContent='讀取失敗，再試一次';
+  b.disabled=false;paintF();refresh()};
 $('#lab').onclick=e=>{const b=e.target.closest('button');if(b){S.lab=b.dataset.l;paintF();draw()}};
 const where=()=>new Promise((y,n)=>{if(!navigator.geolocation)return n();navigator.geolocation.getCurrentPosition(p=>y({n:'我的位置',y:p.coords.latitude,x:p.coords.longitude}),n,{enableHighAccuracy:true,timeout:12000,maximumAge:20000})});
 const locate=async()=>{try{const c=await where();if(c.y<24.6||c.y>25.4||c.x<121.2||c.x>122.1)return toast('你目前不在雙北，可以改用搜尋選地點');center(c)}catch{toast('拿不到定位。請在瀏覽器設定允許這個網站使用位置')}};
