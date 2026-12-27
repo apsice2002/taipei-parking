@@ -4,6 +4,7 @@
 .gitignore
 node_modules
 functions
+lib
 worker.js
 wrangler.jsonc
 netlify.toml
