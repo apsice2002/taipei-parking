@@ -19,8 +19,15 @@ GitHub Pages 無法代轉，所以放在那裡只看得到臺北市的即時空�
 | `lots.json`、`roads.json` | 停車場與路邊格的位置、費率（2026-12-14） |
 | `districts.json` | 行政區界線 |
 | `wrangler.jsonc`、`worker.js` | Cloudflare Workers 設定 |
-| `functions/ntpc/` | Cloudflare 的新北市資料代轉 |
+| `functions/ntpc/`、`lib/ntpc-proxy.js` | Cloudflare 的新北市資料代轉，被來源防火牆擋下時會重試 |
+| `functions/tpe/` | 臺北市資料的備援代轉 |
 | `netlify.toml`、`vercel.json` | Netlify、Vercel 的代轉設定 |
+
+## 臺北市即時資料的注意事項
+
+- 停車場讀 `TCMSV_allavailable.xml`。同名的 JSON 版自 2026-10-19 起停更，不要改回去。超過 30 分鐘沒更新就不顯示空位。
+- 路邊讀 `TCMSV_roadquery.xml`，假日收錄的路段會大幅減少。
+- 路邊的官方空格常有誤，所以保守計算：路段總數與逐格資料取較小值；八成以上有車的路段，只計 60 分鐘內剛變動的空格。其餘標為「存疑」。這兩個門檻是估計值，還沒有經過現場驗證。
 
 ## 資料來源
 
