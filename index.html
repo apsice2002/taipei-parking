@@ -353,10 +353,14 @@ setInterval(()=>{if(P.car)car()},20000);
 /* ---------- 即時空位 ---------- */
 const TPE='https://tcgbusfs.blob.core.windows.net/blobtcmsv/';
 const get=async(u,ms=20000)=>{const c=new AbortController(),t=setTimeout(()=>c.abort(),ms);try{const r=await fetch(u,{signal:c.signal,cache:'no-store'});if(!r.ok)throw Error(r.status);return await r.text()}finally{clearTimeout(t)}};
+/* 臺北市：先直接讀，讀不到再走本站代轉；沒標示的 gzip 也能解開 */
+const tget=async(file,key,ms=20000)=>{const one=async u=>{const c=new AbortController(),t=setTimeout(()=>c.abort(),ms);try{const r=await fetch(u,{signal:c.signal,cache:'no-store'});if(!r.ok)throw Error(r.status);let b=await r.arrayBuffer();const h=new Uint8Array(b,0,Math.min(2,b.byteLength));
+    if(h[0]===31&&h[1]===139)b=await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();return new TextDecoder().decode(b)}finally{clearTimeout(t)}};
+  try{return await one(TPE+file)}catch{return await one('tpe/'+key)}};
 const csv=t=>{const R=[];let r=[],f='',q=0;t=t.replace(/^\uFEFF/,'');for(let i=0;i<t.length;i++){const c=t[i];if(q){if(c==='"'){if(t[i+1]==='"'){f+=c;i++}else q=0}else f+=c}else if(c==='"')q=1;else if(c===','){r.push(f);f=''}else if(c==='\n'){r.push(f.replace(/\r$/,''));R.push(r);r=[];f=''}else f+=c}if(f||r.length){r.push(f);R.push(r)}
   const h=R.shift().map(s=>s.trim().toUpperCase());return R.filter(r=>r.length>1).map(r=>Object.fromEntries(h.map((k,i)=>[k,(r[i]??'').trim()])))};
 const pos=v=>{v=parseInt(v,10);return v>=0?v:null};
-const tpe=async()=>{const j=JSON.parse(await get(TPE+'TCMSV_allavailable.json')),d=j.data||j,A=d.park||d.PARK;if(!A?.length)throw 0;const w=(p,k)=>pos(p[k]??p[k.toUpperCase()]);
+const tpe=async()=>{const j=JSON.parse(await tget('TCMSV_allavailable.json','avail')),d=j.data||j,A=d.park||d.PARK;if(!A?.length)throw 0;const w=(p,k)=>pos(p[k]??p[k.toUpperCase()]);
   for(const p of A){const o=by.get(String(p.id??p.ID));if(!o)continue;o.v=w(p,'availablecar');o.vm=w(p,'availablemotor');o.vh=w(p,'availablehandicap');o.vp=w(p,'availablepregnancy');
     const g=p.ChargeStation?.scoketStatusList;if(Array.isArray(g)&&g.length){o.ve=g.filter(z=>/待機|可用|空/.test(z.spot_status||'')).length;o.ev=g.length}}
   const m=/(\w{3}) (\d+) (\d+):(\d+):\d+ \w+ (\d{4})/.exec(d.UPDATETIME||'');LV.feed=m?Date.UTC(+m[5],'JanFebMarAprMayJunJulAugSepOctNovDec'.indexOf(m[1])/3,+m[2],+m[3]-8,+m[4]):0};
@@ -385,7 +389,7 @@ const ntpRoad=async()=>{const t=await get('ntpc/road',90000);if(!/parkingstatus/
     if(!o){const L=split.get(id);if(!L)continue;const q={y:+p.LATITUDE,x:+p.LONGITUDE};o=L.reduce((a,b)=>km(b,q)<km(a,q)?b:a)}
     const a=acc.get(o)||{on:0,free:0};if(p.ISNOWCASH==='true')a.on=1;if(p.PARKINGSTATUS==='2')a.free++;acc.set(o,a)}
   if(!acc.size)throw 0;for(const[o,a]of acc)o.v=a.on?a.free:null};
-const tpeRoad=async()=>{const t=await get(TPE+'TCMSV_roadquery.xml',90000);let n=0;
+const tpeRoad=async()=>{const t=await tget('TCMSV_roadquery.xml','road',90000);let n=0;
     for(const m of t.matchAll(/<ROAD\b[^>]*>([\s\S]*?)<\/ROAD>/g)){const o=by.get('R_'+(/<roadSegID>\s*([^<\s]+)/.exec(m[1])||[])[1]);if(!o)continue;let a=pos((/<roadSegAvail>\s*(-?\d+)/.exec(m[1])||[])[1]);
       if(a==null){const c=[...m[1].matchAll(/<cellStatus>\s*(\d)/g)].map(z=>z[1]);if(c.some(z=>z==='1'||z==='2'))a=c.filter(z=>z==='2').length}o.v=a;n++}
     if(!n)throw 0};
