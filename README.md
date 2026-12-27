@@ -33,7 +33,7 @@ GitHub Pages 無法代轉，所以放在那裡只看得到臺北市的即時空�
 
 ## 路邊紀錄與假空格
 
-`.github/workflows/record-roads.yml` 每 30 分鐘執行 `scripts/record-roads.mjs`（臺北時間 06:07–23:37），結果存在 `data` 分支，該分支只保留最新一個 commit。
+`.github/workflows/record-roads.yml` 執行 `scripts/record-roads.mjs`，每次啟動連續記錄 4 小時、每 30 分鐘一輪（臺北時間 06:00–23:40），結果存在 `data` 分支，該分支只保留最新一個 commit。
 
 - `raw/日期.csv`：每個路段的格數、有車、空格與變動數，保留 120 天。
 - `state.json.gz`：每一格的最新狀態與累計的可疑時間。

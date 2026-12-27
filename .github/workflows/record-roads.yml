@@ -3,6 +3,10 @@ on:
   schedule:
     - cron: '7,37 22,23,0-15 * * *' # 臺北時間 06:07–23:37，每 30 分鐘
   workflow_dispatch:
+    inputs:
+      rounds:
+        description: 連續記錄幾輪（每 30 分鐘一輪）
+        default: '8'
   push:
     branches: [main]
     paths: [scripts/record-roads.mjs, .github/workflows/record-roads.yml]
@@ -13,20 +17,37 @@ concurrency:
 jobs:
   record:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 260
     steps:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
         with:
           ref: data
           path: data
-      - run: node scripts/record-roads.mjs data
-      # data 分支只保留最新一個 commit，repo 才不會一直變大
-      - working-directory: data
+      # GitHub 的定時常漏跑，所以每次啟動就連續記錄 8 輪（每 30 分鐘一輪），臺北時間 23:40 後停止。
+      # data 分支只保留最新一個 commit，repo 才不會一直變大。單輪失敗不影響下一輪，全部失敗才算失敗。
+      - env:
+          ROUNDS: ${{ github.event_name == 'push' && 1 || inputs.rounds || 8 }}
         run: |
-          git add -A
-          if git diff --cached --quiet; then exit 0; fi
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git commit-tree "$(git write-tree)" -m '[skip ci] 更新臺北路邊紀錄' > ../new-commit
-          git push --force origin "$(cat ../new-commit):refs/heads/data"
+          git -C data config user.name 'github-actions[bot]'
+          git -C data config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          round() {
+            node scripts/record-roads.mjs data || return 1
+            git -C data add -A || return 1
+            tree=$(git -C data write-tree) || return 1
+            [ "$tree" = "$(git -C data rev-parse 'HEAD^{tree}')" ] && return 0
+            new=$(git -C data commit-tree "$tree" -m '[skip ci] 更新臺北路邊紀錄') || return 1
+            git -C data push --quiet --force origin "$new:refs/heads/data" || return 1
+            git -C data reset --quiet --soft "$new"
+          }
+          ok=0
+          for i in $(seq 1 "$ROUNDS"); do
+            start=$(date +%s)
+            if round; then ok=$((ok + 1)); else echo "::warning::第 $i 輪失敗"; fi
+            [ "$i" = "$ROUNDS" ] && break
+            wait=$((1800 - $(date +%s) + start))
+            if [ "$wait" -gt 0 ]; then sleep "$wait"; fi
+            now=$(TZ=Asia/Taipei date +%H%M)
+            if [ "$now" -ge 2340 ] || [ "$now" -lt 0600 ]; then break; fi
+          done
+          [ "$ok" -gt 0 ]
