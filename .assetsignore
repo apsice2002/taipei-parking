@@ -5,6 +5,8 @@
 node_modules
 functions
 lib
+.github
+scripts
 worker.js
 wrangler.jsonc
 netlify.toml

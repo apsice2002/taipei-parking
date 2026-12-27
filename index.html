@@ -211,7 +211,7 @@ const detail=o=>{const road=isRoad(o),f=P.fav.has(o.i);
   const w=(v,t)=>v!=null&&v>=0?(t?v+'/'+t:v):t;const n=[[w(o.v,o.t),road?'格':'汽車'],[w(o.vm),'機車空位'],[w(o.ve,o.ev),'充電'],[w(o.vh,o.hc),'身障'],[w(o.vp,o.pg),'婦幼']].filter(z=>z[0]!=null&&z[0]!=='');
   return`<div class="det"><div class="nums">${n.map(z=>`<div><b>${esc(z[0])}</b>${z[1]}</div>`).join('')}</div>
   ${fee.length?`<ul>${fee.map(s=>`<li>${esc(s)}</li>`).join('')}</ul>`:''}
-  ${road&&o.q?`<p>官方資料另外標示 ${o.q} 個空格，但狀態久未變動或前後矛盾，沒有計入空位。</p>`:''}
+  ${road&&o.q?`<p>官方資料另外標示 ${o.q} 個空格，但狀態久未變動、前後矛盾，或長期都顯示空格，沒有計入空位。</p>`:''}
   <p>${road?'收費時段：'+esc(o.h||'資料未提供'):'開放時間：'+esc(o.h||'資料未提供')}${road&&o.u==='q'?'。官方資料只寫金額，計費單位請看現場告示。':''}</p>
   <div class="act"><a class="btn go" target="_blank" rel="noopener" href="${esc(nav(o))}">導航</a><button class="btn" data-a="park">停在這裡</button><button class="btn ${f?'on':''}" data-a="fav" aria-pressed="${f}">${star}${f?'已收藏':'收藏'}</button></div></div>`};
 const row=(o,d=1)=>{const road=isRoad(o),open=S.sel===o.i;
@@ -394,16 +394,18 @@ const ntpRoad=async()=>{const t=await get('ntpc/road',90000);if(!/parkingstatus/
   if(!acc.size)throw 0;for(const[o,a]of acc)o.v=a.on?a.free:null};
 /* 臺北路邊：官方常把停滿的路段報成有空格，所以保守計算。
    八成以上有車的路段，只採計 60 分鐘內剛變動的空格；官方彙總與逐格不一致時取較小值；差額記在 o.q（存疑） */
-const roadV=(all,cells,now)=>{const E=cells.filter(c=>c.s==='2'),on=cells.filter(c=>c.s==='1').length,n=E.length+on;
-  if(!n)return all==null?[null,0]:[all,0];
-  const good=on/n>=.8?E.filter(c=>now-c.t<=36e5).length:E.length,v=all==null?good:Math.min(all,good);return[v,Math.max(all??0,E.length)-v]};
-const tpeRoad=async()=>{const t=await tget('TCMSV_roadquery.xml','road',90000),R=[];
+const roadV=(all,cells,now,bad=[])=>{const all2=cells.filter(c=>c.s==='2').length;cells=cells.filter(c=>c.s!=='2'||!bad.includes(c.i));const E=cells.filter(c=>c.s==='2'),on=cells.filter(c=>c.s==='1').length,n=E.length+on;
+  if(!n)return all2?[0,Math.max(all??0,all2)]:all==null?[null,0]:[all,0];
+  const good=on/n>=.8?E.filter(c=>now-c.t<=36e5).length:E.length,v=all==null?good:Math.min(all,good);return[v,Math.max(all??0,all2)-v]};
+/* 假空格名單：由 GitHub 排程比對長期紀錄產生，讀不到或太舊就不套用 */
+const fakes=async()=>{try{const j=JSON.parse(await get('https://raw.githubusercontent.com/apsice2002/taipei-parking/data/phantom.json',8000));return Date.now()-j.at<2592e5&&j.roads||{}}catch{return{}}};
+const tpeRoad=async()=>{const[t,F]=await Promise.all([tget('TCMSV_roadquery.xml','road',90000),fakes()]),R=[];
   for(const[,m]of t.matchAll(/<ROAD\b[^>]*>([\s\S]*?)<\/ROAD>/g)){const g=k=>(new RegExp('<'+k+'>\\s*([^<\\s]+)').exec(m)||[])[1],o=by.get('R_'+g('roadSegID')),u=/^(\d{4})(\d\d)(\d\d)T(\d\d)(\d\d)/.exec(g('roadSegUpdatetime')||'');
     if(o&&u)R.push([o,pos(g('roadSegAvail')),Date.UTC(+u[1],u[2]-1,+u[3],u[4]-8,+u[5]),m])}
   for(const o of D.road)if(!o.c)o.v=o.q=null;LV.rn=0;
   const now=Math.max(0,...R.map(r=>r[2]));if(!R.length||Date.now()-now>OLD)throw 0;
-  for(const[o,a,,m]of R){const C=[...m.matchAll(/<cell>([\s\S]*?)<\/cell>/g)].map(([,c])=>({s:(/<cellStatus>\s*(\d)/.exec(c)||[])[1],t:Date.parse(((/<data_Dt>\s*([^<]+)/.exec(c)||[])[1]||'').trim().replace(' ','T')+'+08:00')}));
-    [o.v,o.q]=roadV(a,C,now);if(o.v!=null)LV.rn++}};
+  for(const[o,a,,m]of R){const C=[...m.matchAll(/<cell>([\s\S]*?)<\/cell>/g)].map(([,c])=>({i:(/<psId>\s*([^<\s]+)/.exec(c)||[])[1],s:(/<cellStatus>\s*(\d)/.exec(c)||[])[1],t:Date.parse(((/<data_Dt>\s*([^<]+)/.exec(c)||[])[1]||'').trim().replace(' ','T')+'+08:00')}));
+    [o.v,o.q]=roadV(a,C,now,F[o.i.slice(2)]);if(o.v!=null)LV.rn++}};
 $('#rl button').onclick=async e=>{const b=e.target;b.disabled=true;b.textContent='下載路邊資料中…';
   const R=await Promise.allSettled([tpeRoad(),ntpRoad()]);LV.rerr=['臺北市','新北市'].filter((c,i)=>R[i].status==='rejected');
   if(LV.rerr.length<2){LV.road=Date.now();b.textContent='更新雙北路邊空格（流量約 10 MB 以上）'}else b.textContent='讀取失敗，再試一次';
