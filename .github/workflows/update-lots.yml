@@ -10,16 +10,19 @@ concurrency:
 jobs:
   update:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
         with:
           ref: main
       - run: python3 scripts/build-lots.py
+      # 圖資約 50 MB、每月更新；失敗時沿用舊檔，不影響停車場清單
+      - run: python3 -I scripts/build-cells.py
+        continue-on-error: true
       # 推到 main 後 Cloudflare 會自動部署
       - run: |
-          if git diff --quiet lots.json; then exit 0; fi
+          if git diff --quiet lots.json special.json; then exit 0; fi
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git commit -m '更新臺北停車場清單' lots.json
+          git commit -m '更新臺北停車場清單與專用格' lots.json special.json
           git push

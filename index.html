@@ -101,7 +101,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor
       <ul id="rows" class="rows"></ul>
       <div id="more"></div>
       <footer>
-        <p><b>空位每 3 分鐘自動更新。</b>臺北市讀取停車管理工程處資料，新北市讀取交通局資料。「無即時」表示沒有回傳空位數。路邊空格需手動更新，新北市只計一般汽車格，非收費時段不顯示。臺北市路邊的官方空格常有誤，這裡採保守計算，「存疑」表示官方說有空格但不太可信。數字可能有落差，實際車位、收費與開放時間以現場為準。</p>
+        <p><b>空位每 3 分鐘自動更新。</b>臺北市讀取停車管理工程處資料，新北市讀取交通局資料。「無即時」表示沒有回傳空位數。路邊空格需手動更新，新北市只計一般汽車格，非收費時段不顯示。臺北市路邊的官方空格常有誤，這裡已排除身心障礙、貨車裝卸等專用格，並採保守計算，「存疑」表示官方說有空格但不太可信。數字可能有落差，實際車位、收費與開放時間以現場為準。</p>
         <p>臺北市停車場清單取自停車管理工程處，定期更新。路邊格的位置、費率為 2026 年 12 月 14 日版（經 <a href="https://github.com/alananaone/good-parking-data" target="_blank" rel="noopener">good-parking-data</a> 整理）。底圖：內政部國土測繪中心。路口攝影機位置：臺北市交通管制工程處。定位只在你的手機上使用，不會傳出去。</p>
       </footer>
     </div>
@@ -221,7 +221,8 @@ const detail=o=>{const road=isRoad(o),f=P.fav.has(o.i);
   const w=(v,t)=>v!=null&&v>=0?(t?v+'/'+t:v):t;const n=[[w(o.v,o.t),road?'格':'汽車'],[w(o.vm),'機車空位'],[w(o.ve,o.ev),'充電'],[w(o.vh,o.hc),'身障'],[w(o.vp,o.pg),'婦幼']].filter(z=>z[0]!=null&&z[0]!=='');
   return`<div class="det"><div class="nums">${n.map(z=>`<div><b>${esc(z[0])}</b>${z[1]}</div>`).join('')}</div>
   ${fee.length?`<ul>${fee.map(s=>`<li>${esc(s)}</li>`).join('')}</ul>`:''}
-  ${road&&o.q?`<p>官方資料另外標示 ${o.q} 個空格，但狀態久未變動、前後矛盾，或長期都顯示空格，沒有計入空位。</p>`:''}
+  ${road&&o.q?`<p>官方資料另外標示 ${o.q} 個空格，但狀態久未變動、相鄰幾格一直都空、前後矛盾，或長期都顯示空格，沒有計入空位。</p>`:''}
+  ${road&&o.sp?`<p>另有 ${o.sp} 個空格是專用格（身心障礙、貨車裝卸、計程車或大型車等），一般車不能停，已排除。</p>`:''}
   <p>${road?'收費時段：'+esc(o.h||'資料未提供'):'開放時間：'+esc(o.h||'資料未提供')}${road&&o.u==='q'?'。官方資料只寫金額，計費單位請看現場告示。':''}</p>
   ${road?spare(o)+camsOf(o):''}
   ${o.rs?'<p>由停管處路邊開單人員兼管的平面停車場，收費方式接近路邊停車。</p>':''}
@@ -405,19 +406,31 @@ const ntpRoad=async()=>{const t=await get('ntpc/road',90000);if(!/parkingstatus/
     const a=acc.get(o)||{on:0,free:0};if(p.ISNOWCASH==='true')a.on=1;if(p.PARKINGSTATUS==='2')a.free++;acc.set(o,a)}
   if(!acc.size)throw 0;for(const[o,a]of acc)o.v=a.on?a.free:null};
 /* 臺北路邊：官方常把停滿的路段報成有空格，所以保守計算。
-   八成以上有車的路段，只採計 60 分鐘內剛變動的空格；官方彙總與逐格不一致時取較小值；差額記在 o.q（存疑） */
-const roadV=(all,cells,now,bad=[])=>{const all2=cells.filter(c=>c.s==='2').length;cells=cells.filter(c=>c.s!=='2'||!bad.includes(c.i));const E=cells.filter(c=>c.s==='2'),on=cells.filter(c=>c.s==='1').length,n=E.length+on;
-  if(!n)return all2?[0,Math.max(all??0,all2)]:all==null?[null,0]:[all,0];
-  const good=on/n>=.8?E.filter(c=>now-c.t<=36e5).length:E.length,v=all==null?good:Math.min(all,good);return[v,Math.max(all??0,all2)-v]};
+   先扣掉專用格。路段八成以上有車（或附近路段平均七成五以上），只採計 60 分鐘內剛變動的空格；
+   其他路段若相鄰 2 格以上都空滿 2 小時（從開始收費起算）也不採計；官方彙總與逐格不一致時取較小值；差額記在 o.q（存疑） */
+const cid=s=>(s||'').replace(/^0+(?=\d)/,'');
+const roadV=(all,cells,now,bad=[],near=0,open=1/0)=>{const x=cells.filter(c=>c.x&&c.s==='2').length;cells=cells.filter(c=>!c.x);
+  const all2=cells.filter(c=>c.s==='2').length,off=all==null?null:Math.max(0,all-x),sp=x;
+  if(sp&&!cells.length)return[0,0,sp];
+  cells=cells.filter(c=>c.s!=='2'||!bad.includes(c.i));const E=cells.filter(c=>c.s==='2'),on=cells.filter(c=>c.s==='1').length,n=E.length+on;
+  if(!n)return all2?[0,Math.max(off??0,all2),sp]:all==null?[null,0,sp]:[off,0,sp];
+  const busy=on/n>=.8||near>=.75,o=[...cells].sort((a,b)=>(a.i.replace(/\D/g,'')||0)-(b.i.replace(/\D/g,'')||0)||(a.i<b.i?-1:1)),idle=c=>c&&c.s==='2'&&Math.min(now-c.t,open)>=72e5;
+  const good=o.filter((c,k)=>c.s==='2'&&!(busy&&!(now-c.t<=36e5))&&!(idle(c)&&(idle(o[k-1])||idle(o[k+1])))).length,v=off==null?good:Math.min(off,good);return[v,Math.max(off??0,all2)-v,sp]};
+/* 400 公尺內其他路段的有車比例；至少 3 段、30 格才有意義 */
+const around=(o,L)=>{let k=0,on=0,n=0;const cx=Math.cos(o.y*Math.PI/180)*111.32;for(const r of L)if(r.o!==o&&Math.abs(r.o.y-o.y)<.0037&&Math.hypot((r.o.y-o.y)*110.9,(r.o.x-o.x)*cx)<=.4){k++;on+=r.on;n+=r.n}return k>2&&n>=30?on/n:0};
 /* 假空格名單：由 GitHub 排程比對長期紀錄產生，讀不到或太舊就不套用 */
 const fakes=async()=>{try{const j=JSON.parse(await get('https://raw.githubusercontent.com/apsice2002/taipei-parking/data/phantom.json',8000));return Date.now()-j.at<2592e5&&j.roads||{}}catch{return{}}};
-const tpeRoad=async()=>{const[t,F]=await Promise.all([tget('TCMSV_roadquery.xml','road',90000),fakes()]),R=[];
+/* 專用格（身心障礙、貨車裝卸、計程車、大型車等）：由市府圖資產生 */
+const special=async()=>{try{return JSON.parse(await get('special.json',15000))}catch{return{}}};
+const tpeRoad=async()=>{const[t,F,X]=await Promise.all([tget('TCMSV_roadquery.xml','road',90000),fakes(),special()]),R=[],L=[];
   for(const[,m]of t.matchAll(/<ROAD\b[^>]*>([\s\S]*?)<\/ROAD>/g)){const g=k=>(new RegExp('<'+k+'>\\s*([^<\\s]+)').exec(m)||[])[1],o=by.get('R_'+g('roadSegID')),u=/^(\d{4})(\d\d)(\d\d)T(\d\d)(\d\d)/.exec(g('roadSegUpdatetime')||'');
     if(o&&u)R.push([o,pos(g('roadSegAvail')),Date.UTC(+u[1],u[2]-1,+u[3],u[4]-8,+u[5]),m])}
-  for(const o of D.road)if(!o.c)o.v=o.q=null;LV.rn=0;
+  for(const o of D.road)if(!o.c)o.v=o.q=o.sp=null;LV.rn=0;
   const now=Math.max(0,...R.map(r=>r[2]));if(!R.length||Date.now()-now>OLD)throw 0;
-  for(const[o,a,,m]of R){const C=[...m.matchAll(/<cell>([\s\S]*?)<\/cell>/g)].map(([,c])=>({i:(/<psId>\s*([^<\s]+)/.exec(c)||[])[1],s:(/<cellStatus>\s*(\d)/.exec(c)||[])[1],t:Date.parse(((/<data_Dt>\s*([^<]+)/.exec(c)||[])[1]||'').trim().replace(' ','T')+'+08:00')}));
-    [o.v,o.q]=roadV(a,C,now,F[o.i.slice(2)]);if(o.v!=null)LV.rn++}};
+  for(const r of R){const[o,,,m]=r,id=o.i.slice(2),C=r[4]=[...m.matchAll(/<cell>([\s\S]*?)<\/cell>/g)].map(([,c])=>({i:(/<psId>\s*([^<\s]+)/.exec(c)||[])[1],s:(/<cellStatus>\s*(\d)/.exec(c)||[])[1],t:Date.parse(((/<data_Dt>\s*([^<]+)/.exec(c)||[])[1]||'').trim().replace(' ','T')+'+08:00')}));
+    for(const c of C)c.x=(X[id]||[]).includes(cid(c.i));const U=C.filter(c=>!c.x&&/[12]/.test(c.s)),h=/<roadSegtimeStart>\s*(\d+):(\d\d)/.exec(m);if(U.length>2)L.push({o,on:U.filter(c=>c.s==='1').length,n:U.length});
+    r[5]=h?((now+288e5)%864e5-(h[1]*60+ +h[2])*6e4+864e5)%864e5:1/0}
+  for(const[o,a,,,C,w]of R){[o.v,o.q,o.sp]=roadV(a,C,now,F[o.i.slice(2)],around(o,L),w);if(o.v!=null)LV.rn++}};
 $('#rl button').onclick=async e=>{const b=e.target;b.disabled=true;b.textContent='下載路邊資料中…';
   const R=await Promise.allSettled([tpeRoad(),ntpRoad()]);LV.rerr=['臺北市','新北市'].filter((c,i)=>R[i].status==='rejected');
   if(LV.rerr.length<2){LV.road=Date.now();b.textContent='更新雙北路邊空格（流量約 10 MB 以上）'}else b.textContent='讀取失敗，再試一次';
